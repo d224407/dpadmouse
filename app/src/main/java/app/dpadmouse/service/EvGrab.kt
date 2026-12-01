@@ -7,7 +7,6 @@ import android.os.Looper
 import app.dpadmouse.DLog
 import app.dpadmouse.MouseHub
 import app.dpadmouse.shell.ShellBackend
-import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.Executor
@@ -128,15 +127,11 @@ class EvGrab(
         val hash = MessageDigest.getInstance("MD5").digest(bytes).take(4).joinToString("") { "%02x".format(it) }
         val remote = "/data/local/tmp/dpadmouse-evgrab-$hash"
         if (!shell.exec("[ -x $remote ] && echo Y").contains("Y")) {
-            val dir = context.getExternalFilesDir(null) ?: throw IOException("No shared storage to stage the helper")
-            val src = File(dir, "evgrab.bin")
-            try {
-                src.writeBytes(bytes)
-                val out = shell.exec("rm -f /data/local/tmp/dpadmouse-evgrab-*; cp '${src.path}' $remote && chmod 755 $remote && echo Y")
-                if (!out.contains("Y")) throw IOException("Helper install failed: ${out.trim()}")
-            } finally {
-                src.delete()
-            }
+            // Pushed over the ADB stream: app-private and shared storage are unreadable or blocked for the shell/app on some ROMs.
+            shell.exec("rm -f /data/local/tmp/dpadmouse-evgrab-*")
+            shell.push(remote, bytes)
+            val out = shell.exec("chmod 755 $remote && echo Y")
+            if (!out.contains("Y")) throw IOException("Helper install failed: ${out.trim()}")
         }
         return remote
     }

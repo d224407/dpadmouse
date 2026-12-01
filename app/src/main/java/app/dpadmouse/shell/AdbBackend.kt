@@ -4,6 +4,7 @@ import android.content.Context
 import app.dpadmouse.DLog
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Runs commands through the device's own adbd (127.0.0.1:5555) using a hand-written ADB client. */
 class AdbBackend(
@@ -56,6 +57,19 @@ class AdbBackend(
     override fun stopHid() {
         hid?.let { client?.closeStream(it) }
         hid = null
+    }
+
+    /** Streams the bytes into `head -c N`, which exits by itself once it has them: no shared storage needed. */
+    override fun push(path: String, bytes: ByteArray) {
+        val c = requireClient()
+        val st = c.openStream("shell,v2,raw:head -c ${bytes.size} > '$path'")
+        try {
+            c.writeStdin(st, bytes)
+            if (!st.done.await(10, TimeUnit.SECONDS)) throw IOException("Push timed out")
+            if (st.exitCode != 0) throw IOException("Push failed: ${st.output.toString().trim()}")
+        } finally {
+            c.closeStream(st)
+        }
     }
 
     override fun startEvGrab(command: String, onLine: (String) -> Unit) {

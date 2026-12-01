@@ -31,6 +31,10 @@ interface ShellBackend : Closeable {
 
     fun stopHid()
 
+    /** Writes [bytes] to [path] on the device (as the shell user). Not executable until chmod'ed. */
+    @Throws(IOException::class)
+    fun push(path: String, bytes: ByteArray)
+
     /** Starts a long-lived native helper; each stdout line goes to [onLine] (reader thread: never write from it). */
     @Throws(IOException::class)
     fun startEvGrab(command: String, onLine: (String) -> Unit)
