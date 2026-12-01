@@ -56,6 +56,16 @@ class AdbClient(
 
     @Throws(IOException::class)
     fun connect() {
+        try {
+            doConnect()
+        } catch (t: Throwable) {
+            closed = true
+            runCatching { socket?.close() } // don't leak the socket when the handshake fails
+            throw t
+        }
+    }
+
+    private fun doConnect() {
         val s = Socket()
         s.tcpNoDelay = true
         s.connect(InetSocketAddress(host, port), 5_000)
@@ -153,6 +163,7 @@ class AdbClient(
     // ------------------------------------------------------------------ internal
 
     private fun readerLoop() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) // key events arrive here in EVIOCGRAB mode
         try {
             while (!closed) {
                 val m = readMessage()
@@ -198,7 +209,7 @@ class AdbClient(
             when (id) {
                 1, 2 -> {
                     val text = String(payload, Charsets.UTF_8)
-                    st.output.append(text)
+                    if (st.output.length < 8_192) st.output.append(text) // bounded: long-lived streams
                     st.onOutput?.invoke(text)
                 }
                 3 -> {

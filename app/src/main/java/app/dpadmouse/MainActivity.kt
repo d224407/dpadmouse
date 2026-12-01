@@ -3,284 +3,441 @@ package app.dpadmouse
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
+import android.database.ContentObserver
 import android.os.Bundle
-import android.text.InputType
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.view.Gravity
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.KeyEvent
-import android.view.View
-import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import app.dpadmouse.ui.M3Switch
-import app.dpadmouse.ui.Ui
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import app.dpadmouse.service.ScanMap
+import app.dpadmouse.ui.DpadTheme
+import app.dpadmouse.ui.InputDialog
+import app.dpadmouse.ui.KeySlotUi
+import app.dpadmouse.ui.KeysScreen
+import app.dpadmouse.ui.LanguageDialog
+import app.dpadmouse.ui.LearnDialog
+import app.dpadmouse.ui.LogLine
+import app.dpadmouse.ui.LogScreen
+import app.dpadmouse.ui.MainActions
+import app.dpadmouse.ui.MainScreen
+import app.dpadmouse.ui.MainState
+import app.dpadmouse.ui.WhitelistDialog
 import kotlin.reflect.KMutableProperty0
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
 
-class MainActivity : AppCompatActivity() {
+/**
+ * Android TV UI in Jetpack Compose (Material 3 Expressive, dark only), designed for D-pad use.
+ * Content stays inside the overscan-safe margins. Text entry (address/port) happens in a dialog.
+ * Plain MouseHub/Prefs values are re-read whenever [rev] changes (see [render]).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+class MainActivity : ComponentActivity() {
 
-    private lateinit var ui: Ui
     private val prefs get() = MouseHub.prefs
 
-    // --- main page
-    private lateinit var subtitle: TextView
-    private lateinit var masterRow: Ui.Row
-    private lateinit var masterSwitch: M3Switch
-    private lateinit var statusRow: Ui.Row
-    private lateinit var a11yRow: Ui.Row
-    private lateinit var hostField: EditText
-    private lateinit var portField: EditText
-    private lateinit var sensRow: Ui.Row
-    private lateinit var keysRow: Ui.Row
-    private var storageRow: Ui.Row? = null
-
-    // --- "Map keys" sub-page
-    private lateinit var keysPage: FrameLayout
-    private lateinit var keysBack: View
-    private val keySlots = mutableListOf<Triple<Slot, TextView, Ui.Row>>()
-
-    // --- log page (debug only)
-    private var mainPanel: View? = null
-    private var logPanel: View? = null
-    private var logText: TextView? = null
-    private var logScroll: ScrollView? = null
-    private var logFilter: Char? = null
-    private val filterChips = LinkedHashMap<Char?, TextView>()
-    private val navTabs = mutableListOf<Triple<LinearLayout, ImageView, TextView>>()
+    private enum class Page { MAIN, KEYS, LOG }
 
     private class Slot(val title: String, val desc: String, val prop: KMutableProperty0<Int>)
 
+    private sealed interface Dlg {
+        data object Language : Dlg
+        class Input(val title: String, val initial: String, val numeric: Boolean, val onOk: (String) -> Unit) : Dlg
+        class Learn(val slot: Slot) : Dlg
+        data object Whitelist : Dlg
+        data object WhitelistLearn : Dlg
+    }
+
+    /** Bumped whenever MouseHub/Prefs change; composables read it to refresh. */
+    private var rev by mutableIntStateOf(0)
+    private var page by mutableStateOf(Page.MAIN)
+    private var dialog by mutableStateOf<Dlg?>(null)
+    private var logFilter by mutableStateOf<Char?>(null)
+
+    private val masterFocus = FocusRequester()
+    private val keysFocus = FocusRequester()
+    private val logFocus = FocusRequester()
+    private val keysFirstFocus = FocusRequester()
+    private val logPaneFocus = FocusRequester()
+    /** The row that opened the current sub-page; gets focus back when returning. */
+    private var returnFocus: FocusRequester? = null
+
+    private val slots by lazy {
+        listOf(
+            Slot(Strings.slotToggleTitle, Strings.slotToggleDesc, prefs::toggleKey),
+            Slot(Strings.slotLeftClickTitle, Strings.slotLeftClickDesc, prefs::clickKey),
+            Slot(Strings.slotRightClickTitle, Strings.slotRightClickDesc, prefs::rightClickKey),
+            Slot(Strings.slotScrollUpTitle, Strings.slotScrollUpDesc, prefs::scrollUpKey),
+            Slot(Strings.slotScrollDownTitle, Strings.slotScrollDownDesc, prefs::scrollDownKey),
+            Slot(Strings.slotScrollLeftTitle, Strings.slotScrollLeftDesc, prefs::scrollLeftKey),
+            Slot(Strings.slotScrollRightTitle, Strings.slotScrollRightDesc, prefs::scrollRightKey)
+        )
+    }
+
     private val stateListener: () -> Unit = { render() }
-    private val backCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = closeKeys()
+
+    // The accessibility status is verified against the system; refresh it when the setting changes
+    // (a service can be turned off without any callback reaching the app).
+    private val a11ySettingObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            window?.decorView?.postDelayed({ render() }, 400)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Strings.lang = prefs.language
-        ui = Ui(this)
-
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(ui.c(R.color.md_surface))
-            fitsSystemWindows = true
-        }
-        val main = buildMainPanel()
-        mainPanel = main
-        root.addView(main, matchParent())
-
-        if (DebugTools.ENABLED) {
-            val log = buildLogPanel()
-            log.visibility = View.GONE
-            logPanel = log
-            root.addView(log, matchParent())
-            root.addView(
-                buildNav(),
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                ).apply { bottomMargin = ui.dp(16) }
-            )
-            showPage(0)
-        }
-
-        keysPage = buildKeysPage()
-        keysPage.visibility = View.GONE
-        root.addView(keysPage, matchParent())
-
-        setContentView(root)
-        onBackPressedDispatcher.addCallback(this, backCallback)
-
+        setContent { DpadTheme { Root() } }
         if (DebugTools.ENABLED) DebugTools.requestStorageAccess(this)
     }
 
     override fun onStart() {
         super.onStart()
         MouseHub.addListener(stateListener)
-        if (DebugTools.ENABLED) DLog.listener = { runOnUiThread { renderLog() } }
+        contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, a11ySettingObserver
+        )
+        if (DebugTools.ENABLED) DLog.listener = { runOnUiThread { render() } }
         render()
-        if (DebugTools.ENABLED) renderLog()
+        Updater.check(prefs) { if (!isFinishing && !isDestroyed) render() }
     }
 
     override fun onStop() {
         MouseHub.removeListener(stateListener)
+        contentResolver.unregisterContentObserver(a11ySettingObserver)
         if (DebugTools.ENABLED) DLog.listener = null
-        saveNet()
         super.onStop()
     }
 
-    // ================================================================== main page
+    private fun render() {
+        rev++
+    }
 
-    private fun buildMainPanel(): View {
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(if (DebugTools.ENABLED) 104 else 32))
-        }
+    // ================================================================== root
 
-        // --- title row with the language toggle in the top-right corner
-        val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleCol.addView(ui.label(Strings.appTitle, 28f, R.color.md_on_surface, bold = true).apply {
-            setPadding(ui.dp(4), 0, ui.dp(4), 0)
-        })
-        subtitle = ui.label("", 13f, R.color.md_on_surface_variant).apply {
-            setPadding(ui.dp(4), ui.dp(2), ui.dp(4), 0)
-        }
-        titleCol.addView(subtitle)
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-        }
-        titleRow.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(languageButton(), LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = ui.dp(10) })
-        col.addView(titleRow)
+    @Composable
+    private fun Root() {
+        val state = mainState()
+        val mainScroll = rememberScrollState()
+        val keysScroll = rememberScrollState()
+        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
-        // --- VIRTUAL MOUSE
-        col.addView(ui.listTitle(Strings.sectionVirtualMouse))
-        masterSwitch = M3Switch(ui)
-        masterRow = ui.Row(Strings.mouseModeRow, "", masterSwitch) { onMasterClick() }
-        col.addView(ui.group(masterRow))
+        BackHandler(enabled = page != Page.MAIN) { showPage(Page.MAIN) }
 
-        // --- LOCAL ADB
-        col.addView(ui.listTitle(Strings.sectionLocalAdb))
-        statusRow = ui.Row(Strings.statusRowName, "")
-        hostField = field(prefs.host, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, 170)
-        portField = field(prefs.port.toString(), InputType.TYPE_CLASS_NUMBER, 100)
-        col.addView(
-            ui.group(
-                statusRow,
-                ui.Row(Strings.addressRowName, Strings.addressRowDesc, hostField),
-                ui.Row(Strings.portRowName, Strings.portRowDesc, portField)
-            )
-        )
-        col.addView(
-            ui.actionRow(
-                ui.pill(Strings.connectBtn, primary = true) { saveNet(); MouseHub.connect() },
-                ui.pill(Strings.disconnectBtn) { MouseHub.disconnect() }
-            )
-        )
-
-        // --- CONTROL
-        col.addView(ui.listTitle(Strings.sectionControl))
-        val seek = SeekBar(this).apply {
-            max = 99
-            progress = prefs.sensitivity - 1
-            progressTintList = ColorStateList.valueOf(ui.c(R.color.md_primary))
-            thumbTintList = ColorStateList.valueOf(ui.c(R.color.md_primary))
-        }
-        val seekBox = LinearLayout(this).apply {
-            addView(seek, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        // trailingExpands lets the slider stretch across the remaining row width instead
-        // of being squeezed down to a short, wrap-content box.
-        sensRow = ui.Row(Strings.sensitivityRowName, "${prefs.sensitivity} / 100", seekBox, trailingExpands = true)
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-                prefs.sensitivity = progress + 1
-                sensRow.setDesc("${prefs.sensitivity} / 100")
+        LaunchedEffect(page) {
+            withFrameNanos { }
+            withFrameNanos { }
+            val target = when (page) {
+                Page.MAIN -> returnFocus ?: masterFocus
+                Page.KEYS -> keysFirstFocus
+                Page.LOG -> logPaneFocus
             }
-            override fun onStartTrackingTouch(sb: SeekBar) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar) = Unit
-        })
-        val chevron = ImageView(this).apply {
-            setImageResource(R.drawable.ic_chevron)
-            imageTintList = ColorStateList.valueOf(ui.c(R.color.md_on_surface_variant))
+            runCatching { target.requestFocus() }
         }
-        keysRow = ui.Row(Strings.mapKeysRowName, "", chevron) { openKeys() }
-        col.addView(ui.group(sensRow, keysRow))
 
-        // --- ACCESSIBILITY
-        // No manual enable button: turning mouse mode on (above) enables the
-        // accessibility service automatically. This row is status-only.
-        col.addView(ui.listTitle(Strings.sectionAccessibility))
-        a11yRow = ui.Row(Strings.a11yServiceRowName, "")
-        col.addView(ui.group(a11yRow))
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
+            // Overscan-safe margins (Android TV guideline: 48dp sides, 27dp top/bottom).
+            AnimatedContent(
+                targetState = page,
+                modifier = Modifier.padding(horizontal = 48.dp, vertical = 27.dp),
+                transitionSpec = {
+                    (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
+                        fadeOut(animationSpec = fade)
+                },
+                label = "page"
+            ) { p ->
+                when (p) {
+                    Page.MAIN -> MainScreen(state, actions, mainScroll, masterFocus, keysFocus, logFocus)
+                    Page.KEYS -> KeysScreen(
+                        slots = slots.map { KeySlotUi(it.title, it.desc, keyName(it.prop.get())) },
+                        scroll = keysScroll,
+                        firstFocus = keysFirstFocus,
+                        onBack = { showPage(Page.MAIN) },
+                        onLearn = { dialog = Dlg.Learn(slots[it]) },
+                        onClear = { i ->
+                            val s = slots[i]
+                            s.prop.set(KeyEvent.KEYCODE_UNKNOWN)
+                            render()
+                            toast(Strings.keyClearedToast(s.title))
+                        },
+                        onReset = {
+                            prefs.resetKeys()
+                            MouseHub.refreshGrabKeys()
+                            render()
+                        }
+                    )
+                    Page.LOG -> LogScreen(
+                        lines = DLog.snapshot(logFilter).map { LogLine(it.level, it.text) },
+                        filter = logFilter,
+                        paneFocus = logPaneFocus,
+                        onBack = { showPage(Page.MAIN) },
+                        onSave = {
+                            DebugTools.saveLog(this@MainActivity, DLog.dumpAll()) { msg ->
+                                toast(if (msg.startsWith("Error")) msg else Strings.logSavedPrefix + msg)
+                            }
+                        },
+                        onCopy = {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("DpadMouse log", DLog.dumpAll()))
+                            toast(Strings.logCopiedToast)
+                        },
+                        onClear = { DLog.clear() },
+                        onFilter = { logFilter = it }
+                    )
+                }
+            }
+        }
 
-        // --- DEBUG (debug build only)
-        if (DebugTools.ENABLED) {
-            col.addView(ui.listTitle(Strings.sectionDebug))
-            val storage = ui.Row(Strings.storageRowName(DebugTools.DIR), "") { DebugTools.requestStorageAccess(this) }
-            storageRow = storage
-            col.addView(
-                ui.group(
-                    ui.Row(Strings.nudgeRightRowName, Strings.nudgeRightRowDesc) {
-                        val e = MouseHub.engine
-                        if (e == null) toast(Strings.notConnectedToast) else e.nudge(120, 0)
+        Dialogs()
+    }
+
+    @Composable
+    private fun Dialogs() {
+        val d = dialog
+        // The accessibility service releases every key while learning so the dialog can receive it.
+        if (d is Dlg.Learn || d is Dlg.WhitelistLearn) {
+            DisposableEffect(d) {
+                MouseHub.learningKeys = true
+                onDispose {
+                    MouseHub.learningKeys = false
+                    MouseHub.refreshGrabKeys()
+                }
+            }
+        }
+        when (d) {
+            null -> Unit
+            Dlg.Language -> {
+                val langs = Strings.languages
+                LanguageDialog(
+                    title = Strings.languageRowName,
+                    names = langs.map { it.name },
+                    selected = langs.indexOfFirst { it.code == prefs.language }.coerceAtLeast(0),
+                    cancelText = Strings.cancelBtn,
+                    onPick = { i ->
+                        dialog = null
+                        val code = langs[i].code
+                        if (code != prefs.language) {
+                            prefs.language = code
+                            recreate()
+                        }
                     },
-                    ui.Row(Strings.nudgeDownRowName, Strings.nudgeDownRowDesc) {
-                        val e = MouseHub.engine
-                        if (e == null) toast(Strings.notConnectedToast) else e.nudge(0, 120)
-                    },
-                    ui.Row(Strings.testClickRowName, Strings.testClickRowDesc) {
-                        val e = MouseHub.engine
-                        if (e == null) toast(Strings.notConnectedToast) else e.click()
-                    },
-                    ui.Row(Strings.diagnoseRowName, Strings.diagnoseRowDesc) { diagnose() },
-                    storage
+                    onDismiss = { dialog = null }
                 )
+            }
+            is Dlg.Input -> InputDialog(
+                title = d.title,
+                initial = d.initial,
+                numeric = d.numeric,
+                okText = Strings.okBtn,
+                cancelText = Strings.cancelBtn,
+                onOk = { v ->
+                    dialog = null
+                    d.onOk(v)
+                },
+                onDismiss = { dialog = null }
+            )
+            is Dlg.Learn -> LearnDialog(
+                title = d.slot.title,
+                message = Strings.learnMessage,
+                buttonText = Strings.dontUseKeyBtn,
+                onButton = {
+                    d.slot.prop.set(KeyEvent.KEYCODE_UNKNOWN)
+                    dialog = null
+                    render()
+                },
+                onDismiss = { dialog = null },
+                onKey = { ev -> learnKey(d.slot, ev) }
+            )
+            Dlg.Whitelist -> {
+                val entries = prefs.whitelist().entries.sortedBy { it.value }
+                WhitelistDialog(
+                    title = Strings.whitelistRowName,
+                    entries = entries.map { it.key to keyName(it.value) },
+                    addText = Strings.whitelistAddBtn,
+                    closeText = Strings.closeBtn,
+                    onRemove = { scan ->
+                        prefs.removeWhitelist(scan)
+                        MouseHub.refreshGrabKeys()
+                        render()
+                    },
+                    onAdd = { dialog = Dlg.WhitelistLearn },
+                    onClose = { dialog = null }
+                )
+            }
+            Dlg.WhitelistLearn -> LearnDialog(
+                title = Strings.whitelistRowName,
+                message = Strings.learnMessage,
+                buttonText = Strings.cancelBtn,
+                onButton = { dialog = Dlg.Whitelist },
+                onDismiss = { dialog = Dlg.Whitelist },
+                onKey = { ev ->
+                    if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.repeatCount == 0) {
+                        prefs.addWhitelist(ev.nativeKeyEvent.scanCode, ev.nativeKeyEvent.keyCode)
+                        dialog = Dlg.Whitelist
+                        render()
+                    }
+                }
             )
         }
+    }
 
-        return ScrollView(this).apply {
-            isFillViewport = true
-            addView(col)
+    // ================================================================== state + actions
+
+    private fun mainState(): MainState {
+        rev // subscribe: recompose when MouseHub/Prefs change
+        val st = MouseHub.state
+        val on = MouseHub.mouseModeOn
+        val shell = when (st) {
+            MouseHub.State.DISCONNECTED -> Strings.statusDisconnected
+            MouseHub.State.CONNECTING -> Strings.statusConnecting
+            MouseHub.State.CONNECTED -> Strings.statusConnected
         }
+        val rel = Updater.pending(prefs)
+        return MainState(
+            on = on,
+            connecting = st == MouseHub.State.CONNECTING,
+            masterDesc = when {
+                on -> Strings.masterDescOn
+                st == MouseHub.State.CONNECTED -> Strings.masterDescConnectedOff
+                st == MouseHub.State.CONNECTING -> Strings.masterDescConnecting
+                else -> Strings.masterDescDefault
+            },
+            subtitle = if (on) Strings.subtitleOn else Strings.subtitleOff,
+            statusDesc = shell + (MouseHub.lastError?.let { Strings.errorSuffix(it) } ?: ""),
+            host = prefs.host,
+            port = prefs.port.toString(),
+            sensitivity = prefs.sensitivity,
+            sensDesc = Strings.sensitivityDesc(prefs.sensitivity),
+            toggleDesc = Strings.toggleDesc(keyName(prefs.toggleKey)),
+            whitelistDesc = Strings.whitelistDesc(prefs.whitelist().size),
+            grabOn = prefs.grabOnly,
+            grabDesc = when {
+                !prefs.grabOnly -> Strings.grabOff
+                MouseHub.grab != null -> Strings.grabRunning
+                else -> Strings.grabNotRunning
+            },
+            a11yDesc = when {
+                prefs.grabOnly -> Strings.a11yNotUsed
+                MouseHub.serviceActive() -> Strings.a11yRunning
+                else -> Strings.a11yNotEnabled
+            },
+            updateDesc = rel?.let { Strings.updateMessage(it.version) },
+            storageDesc = if (DebugTools.ENABLED) {
+                if (DebugTools.hasStorageAccess(this)) Strings.storageGranted else Strings.storageNotGranted
+            } else null
+        )
     }
 
-    /** Small pill button in the corner that toggles the UI language (EN <-> VI). */
-    private fun languageButton(): View =
-        ui.pill(Strings.languageToggleLabel) { toggleLanguage() }
-
-    private fun toggleLanguage() {
-        saveNet()
-        prefs.language = if (prefs.language == "en") "vi" else "en"
-        recreate()
+    private val actions by lazy {
+        MainActions(
+            onMaster = ::onMasterClick,
+            onLanguage = { dialog = Dlg.Language },
+            onUpdate = {
+                Updater.pending(prefs)?.let { rel ->
+                    toast(Strings.updateDownloading)
+                    Updater.install(this, rel) { toast(Strings.updateFailed(it)) }
+                }
+            },
+            onHost = {
+                dialog = Dlg.Input(Strings.addressRowName, prefs.host, numeric = false) { v ->
+                    prefs.host = v.ifEmpty { "127.0.0.1" }
+                    render()
+                }
+            },
+            onPort = {
+                dialog = Dlg.Input(Strings.portRowName, prefs.port.toString(), numeric = true) { v ->
+                    val p = v.toIntOrNull()
+                    if (p != null && p in 1..65535) {
+                        prefs.port = p
+                        render()
+                    } else {
+                        toast(Strings.invalidPortToast)
+                    }
+                }
+            },
+            onConnect = { MouseHub.connect() },
+            onDisconnect = { MouseHub.disconnect() },
+            onSensSet = { prefs.sensitivity = it; render() },
+            onSensStep = { prefs.sensitivity = prefs.sensitivity + it; render() },
+            onKeys = { openPage(Page.KEYS, keysFocus) },
+            onWhitelist = { dialog = Dlg.Whitelist },
+            onGrab = { MouseHub.setGrabOnly(!prefs.grabOnly) },
+            onA11y = ::retryAccessibility,
+            onOpenLog = { openPage(Page.LOG, logFocus) },
+            onNudgeRight = { MouseHub.engine?.nudge(120, 0) ?: toast(Strings.notConnectedToast) },
+            onNudgeDown = { MouseHub.engine?.nudge(0, 120) ?: toast(Strings.notConnectedToast) },
+            onTestClick = { MouseHub.engine?.click() ?: toast(Strings.notConnectedToast) },
+            onDiagnose = ::diagnose,
+            onStorage = { DebugTools.requestStorageAccess(this) }
+        )
     }
 
-    private fun field(initial: String, type: Int, widthDp: Int): EditText = EditText(this).apply {
-        setText(initial)
-        inputType = type
-        setSingleLine()
-        setTextColor(ui.c(R.color.md_on_surface))
-        textSize = 15f
-        gravity = Gravity.CENTER_VERTICAL or Gravity.END
-        setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
-        background = ui.pillBg(R.color.md_surface_container)
-        minWidth = ui.dp(widthDp)
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+    // ================================================================== logic
+
+    private fun showPage(p: Page) {
+        page = p
+    }
+
+    private fun openPage(p: Page, from: FocusRequester) {
+        returnFocus = from
+        showPage(p)
+    }
+
+    private fun retryAccessibility() {
+        if (MouseHub.keysReady || prefs.grabOnly) return
+        toast(Strings.a11yEnablingToast)
+        MouseHub.enableAccessibilityService { r ->
+            r.onFailure { toast("${Strings.diagnoseErrorPrefix}${it.message}") }
+        }
     }
 
     private fun onMasterClick() {
-        saveNet()
         when {
             MouseHub.state == MouseHub.State.CONNECTING -> Unit
+            // ON but the accessibility service is dead: repair it instead of switching OFF.
+            MouseHub.mouseModeOn && !MouseHub.keysReady -> {
+                toast(Strings.a11yEnablingToast)
+                MouseHub.setMouseMode(true)
+            }
             MouseHub.mouseModeOn -> MouseHub.setMouseMode(false)
             MouseHub.state == MouseHub.State.CONNECTED -> MouseHub.setMouseMode(true)
             else -> MouseHub.toggleFromService() // connect then turn on
         }
     }
 
-    private fun saveNet() {
-        if (!::hostField.isInitialized) return
-        prefs.host = hostField.text.toString().trim().ifEmpty { "127.0.0.1" }
-        prefs.port = portField.text.toString().toIntOrNull() ?: 5555
-    }
-
     private fun diagnose() {
-        saveNet()
         val cmd = "echo uid=$(id -u); getprop ro.build.version.release; getprop ro.build.version.sdk; " +
             "getprop ro.product.model; ls -l /system/bin/hid /dev/uhid 2>&1; " +
             "settings get secure enabled_accessibility_services"
@@ -289,311 +446,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun render() {
-        val st = MouseHub.state
-        val on = MouseHub.mouseModeOn
-        masterSwitch.checked = on
-        masterRow.setActive(on)
-        masterRow.setDesc(
-            when {
-                on -> Strings.masterDescOn
-                st == MouseHub.State.CONNECTED -> Strings.masterDescConnectedOff
-                st == MouseHub.State.CONNECTING -> Strings.masterDescConnecting
-                else -> Strings.masterDescDefault
-            }
-        )
-        val shell = when (st) {
-            MouseHub.State.DISCONNECTED -> Strings.statusDisconnected
-            MouseHub.State.CONNECTING -> Strings.statusConnecting
-            MouseHub.State.CONNECTED -> Strings.statusConnected
+    /** Stores the pressed key in [slot]. Called for every key except Back while the learn dialog is open. */
+    private fun learnKey(slot: Slot, ev: ComposeKeyEvent) {
+        val n = ev.nativeKeyEvent
+        if (ev.type != KeyEventType.KeyDown || n.repeatCount != 0) return
+        if (prefs.grabOnly && ScanMap.isProtected(prefs, n.scanCode, n.keyCode)) {
+            toast(Strings.keyProtectedToast(keyName(n.keyCode)))
+            return
         }
-        statusRow.setDesc(shell + (MouseHub.lastError?.let { Strings.errorSuffix(it) } ?: ""))
-        a11yRow.setDesc(if (MouseHub.serviceConnected) Strings.a11yRunning else Strings.a11yNotEnabled)
-        subtitle.text = if (on) Strings.subtitleOn else Strings.subtitleOff
-        keysRow.setDesc(Strings.toggleDesc(keyName(prefs.toggleKey)))
-        storageRow?.setDesc(if (DebugTools.hasStorageAccess(this)) Strings.storageGranted else Strings.storageNotGranted)
-    }
-
-    // ================================================================== "Map keys" page
-
-    private fun buildKeysPage(): FrameLayout {
-        val page = FrameLayout(this).apply {
-            setBackgroundColor(ui.c(R.color.md_surface))
-            isClickable = true
-            fitsSystemWindows = true
-        }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        val header = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10))
-            minimumHeight = ui.dp(64)
-        }
-        val back = ImageView(this).apply {
-            setImageResource(R.drawable.ic_back)
-            imageTintList = ColorStateList.valueOf(ui.c(R.color.md_on_surface))
-            scaleType = ImageView.ScaleType.CENTER
-            background = ui.pillBg(R.color.md_surface_container_high)
-            isFocusable = true
-            isClickable = true
-            setOnClickListener { closeKeys() }
-        }
-        keysBack = back
-        header.addView(back, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
-        header.addView(
-            ui.label(Strings.mapKeysTitle, 20f, R.color.md_on_surface, bold = true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ui.dp(12) }
-        )
-        col.addView(header)
-
-        val slots = listOf(
-            Slot(Strings.slotToggleTitle, Strings.slotToggleDesc, prefs::toggleKey),
-            Slot(Strings.slotLeftClickTitle, Strings.slotLeftClickDesc, prefs::clickKey),
-            Slot(Strings.slotRightClickTitle, Strings.slotRightClickDesc, prefs::rightClickKey),
-            Slot(Strings.slotScrollUpTitle, Strings.slotScrollUpDesc, prefs::scrollUpKey),
-            Slot(Strings.slotScrollDownTitle, Strings.slotScrollDownDesc, prefs::scrollDownKey)
-        )
-        keySlots.clear()
-        val rows = slots.map { slot ->
-            val chip = ui.chip(keyName(slot.prop.get()))
-            val row = ui.Row(slot.title, slot.desc, chip) {
-                learn(slot) {
-                    chip.text = keyName(slot.prop.get())
-                    render()
-                }
-            }
-            keySlots.add(Triple(slot, chip, row))
-            row
-        }
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(24))
-            addView(ui.group(*rows.toTypedArray()))
-            addView(
-                ui.label(
-                    Strings.keysPageNote,
-                    13f, R.color.md_on_surface_variant
-                ).apply { setPadding(ui.dp(4), ui.dp(12), ui.dp(4), 0) }
-            )
-            addView(ui.actionRow(ui.pill(Strings.resetDefaultsBtn) {
-                prefs.resetKeys()
-                keySlots.forEach { (slot, chip, _) -> chip.text = keyName(slot.prop.get()) }
-                render()
-            }))
-        }
-        col.addView(ScrollView(this).apply { addView(content) })
-        page.addView(col, matchParent())
-        return page
-    }
-
-    private fun openKeys() {
-        keysPage.visibility = View.VISIBLE
-        backCallback.isEnabled = true
-        keysBack.requestFocus()
-    }
-
-    private fun closeKeys() {
-        keysPage.visibility = View.GONE
-        backCallback.isEnabled = false
-        keysRow.requestFocus()
-    }
-
-    /** Step 1: listen for a key on the controller. */
-    private fun learn(slot: Slot, after: () -> Unit) {
-        MouseHub.learningKeys = true // the accessibility service releases every key so the dialog can receive it
-        val dlg = AlertDialog.Builder(this)
-            .setTitle(slot.title)
-            .setMessage(Strings.learnMessage)
-            .setNegativeButton(Strings.dontUseKeyBtn) { _, _ ->
-                slot.prop.set(KeyEvent.KEYCODE_UNKNOWN)
-                after()
-            }
-            .create()
-        dlg.setOnDismissListener { MouseHub.learningKeys = false }
-        dlg.setOnKeyListener { d, keyCode, ev ->
-            if (keyCode == KeyEvent.KEYCODE_BACK) {
-                false
-            } else {
-                if (ev.action == KeyEvent.ACTION_DOWN && ev.repeatCount == 0) {
-                    d.dismiss()
-                    confirmKey(slot, keyCode, after)
-                }
-                true
-            }
-        }
-        dlg.show()
-    }
-
-    /** Step 2: ask the user to press X again on the controller to confirm the captured key. */
-    private fun confirmKey(slot: Slot, keyCode: Int, after: () -> Unit) {
-        MouseHub.learningKeys = true
-        val dlg = AlertDialog.Builder(this)
-            .setTitle(slot.title)
-            .setMessage(Strings.confirmKeyMessage(keyName(keyCode)))
-            .setNegativeButton(Strings.cancelBtn) { _, _ -> /* keep the previous mapping, change nothing */ }
-            .create()
-        dlg.setOnDismissListener { MouseHub.learningKeys = false }
-        dlg.setOnKeyListener { d, code, ev ->
-            when {
-                code == KeyEvent.KEYCODE_BACK -> false
-                code == KeyEvent.KEYCODE_BUTTON_X -> {
-                    if (ev.action == KeyEvent.ACTION_DOWN && ev.repeatCount == 0) {
-                        slot.prop.set(keyCode)
-                        after()
-                        d.dismiss()
-                    }
-                    true
-                }
-                else -> true // swallow every other key while waiting for X
-            }
-        }
-        dlg.show()
+        slot.prop.set(n.keyCode)
+        prefs.learnScan(n.scanCode, n.keyCode)
+        // The remote this key came from is the only device EVIOCGRAB may grab.
+        n.device?.name?.removePrefix("dpadmouse-")?.let { prefs.addGrabDevice(it) }
+        dialog = null
+        render()
     }
 
     private fun keyName(code: Int): String =
         if (code == KeyEvent.KEYCODE_UNKNOWN) Strings.notUsedKeyName
         else KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")
-
-    // ================================================================== log page (debug)
-
-    private fun buildNav(): View {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8))
-            background = ui.pillBg(R.color.md_surface_container_high, 40)
-            elevation = ui.dp(8).toFloat()
-        }
-        val defs = listOf(Strings.navSettings to R.drawable.ic_tune, Strings.navLog to R.drawable.ic_article)
-        defs.forEachIndexed { index, (label, icon) ->
-            val iv = ImageView(this).apply { setImageResource(icon) }
-            val tv = ui.label(label, 15f, R.color.md_on_secondary_container, bold = true)
-            val tab = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                isFocusable = true
-                isClickable = true
-                setOnClickListener { showPage(index) }
-            }
-            tab.addView(iv, LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)))
-            tab.addView(tv, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = ui.dp(10) })
-            bar.addView(tab, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { if (index > 0) marginStart = ui.dp(6) })
-            navTabs.add(Triple(tab, iv, tv))
-        }
-        return bar
-    }
-
-    private fun showPage(index: Int) {
-        mainPanel?.visibility = if (index == 0) View.VISIBLE else View.GONE
-        logPanel?.visibility = if (index == 1) View.VISIBLE else View.GONE
-        navTabs.forEachIndexed { i, (tab, iv, tv) ->
-            val active = i == index
-            tv.visibility = if (active) View.VISIBLE else View.GONE
-            tab.background = if (active) ui.pillBg(R.color.md_secondary_container, 40)
-            else ui.pillBg(R.color.md_surface_container_high, 40)
-            tab.setPadding(ui.dp(18), ui.dp(12), ui.dp(if (active) 24 else 18), ui.dp(12))
-            iv.imageTintList = ColorStateList.valueOf(
-                ui.c(if (active) R.color.md_on_secondary_container else R.color.md_on_surface_variant)
-            )
-        }
-        if (index == 1) renderLog()
-    }
-
-    private fun buildLogPanel(): View {
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(16), ui.dp(16), ui.dp(16), 0)
-        }
-
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(
-            ui.label(Strings.logTitle, 21f, R.color.md_on_surface, bold = true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ui.dp(4) }
-        )
-        header.addView(ui.iconButton(R.drawable.ic_save) {
-            DebugTools.saveLog(this, DLog.dumpAll()) { msg ->
-                toast(if (msg.startsWith("Error")) msg else Strings.logSavedPrefix + msg)
-            }
-        })
-        header.addView(ui.iconButton(R.drawable.ic_copy) {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("DpadMouse log", DLog.dumpAll()))
-            toast(Strings.logCopiedToast)
-        })
-        header.addView(ui.iconButton(R.drawable.ic_delete) { DLog.clear() })
-        col.addView(header)
-
-        val chips = LinearLayout(this).apply { setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(12)) }
-        listOf<Pair<Char?, String>>(
-            null to "ALL", 'D' to "DEBUG", 'I' to "INFO", 'W' to "WARN", 'E' to "ERROR"
-        ).forEachIndexed { i, (level, text) ->
-            val chip = ui.filterChip(text) { setLogFilter(level) }
-            filterChips[level] = chip
-            chips.addView(chip, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) marginStart = ui.dp(8) })
-        }
-        col.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(chips)
-        })
-        setLogFilter(null)
-
-        val text = ui.label("", 12f, R.color.md_on_surface_variant, mono = true).apply {
-            setLineSpacing(0f, 1.3f)
-            setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
-        }
-        logText = text
-        val scroll = ScrollView(this).apply {
-            background = ui.pillBg(R.color.md_surface_container_high, 20)
-            isFocusable = true // scroll the log with the controller's arrow keys
-            addView(text)
-        }
-        logScroll = scroll
-        col.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { bottomMargin = ui.dp(88) })
-        return col
-    }
-
-    private fun setLogFilter(level: Char?) {
-        logFilter = level
-        filterChips.forEach { (lv, chip) ->
-            with(ui) { chip.setSelectedChip(lv == level, lv == 'E') }
-        }
-        renderLog()
-    }
-
-    private fun renderLog() {
-        val tv = logText ?: return
-        val sb = SpannableStringBuilder()
-        for (e in DLog.snapshot(logFilter)) {
-            val start = sb.length
-            sb.append(e.text).append('\n')
-            val color = when (e.level) {
-                'E' -> ui.c(R.color.log_error)
-                'W' -> ui.c(R.color.log_warn)
-                else -> Color.TRANSPARENT
-            }
-            if (color != Color.TRANSPARENT) {
-                sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-        tv.text = sb
-        // Not using fullScroll(): it steals the controller's focus back to the log pane on every new line.
-        tv.post { logScroll?.scrollTo(0, tv.bottom) }
-    }
-
-    // ================================================================== utilities
-
-    private fun matchParent() = FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-    )
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 }
