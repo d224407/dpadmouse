@@ -83,7 +83,7 @@ object ScanMap {
             wanted.addAll(
                 listOf(
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-                    KeyEvent.KEYCODE_DPAD_RIGHT, prefs.clickKey, prefs.rightClickKey, prefs.scrollUpKey,
+                    KeyEvent.KEYCODE_DPAD_RIGHT, prefs.clickKey, prefs.rightClickKey, prefs.middleClickKey, prefs.scrollUpKey,
                     prefs.scrollDownKey, prefs.scrollLeftKey, prefs.scrollRightKey
                 )
             )

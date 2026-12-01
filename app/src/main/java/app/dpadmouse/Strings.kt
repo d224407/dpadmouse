@@ -75,6 +75,13 @@ object Strings {
     val openLogRowDesc get() = t("View, copy or save the debug log", "Xem, sao chép hoặc lưu log gỡ lỗi")
 
     // --- Toasts / status
+    val connectingToast get() = t("Connecting to shell…", "Đang kết nối shell…")
+    val mouseOnToast get() = t("Mouse: ON", "Chuột: BẬT")
+    val mouseOffToast get() = t("Mouse: OFF", "Chuột: TẮT")
+    fun connectErrorToast(msg: String) = t("Error: $msg", "Lỗi: $msg")
+    fun lostConnectionToast(label: String) = t("Lost connection to $label", "Mất kết nối tới $label")
+    fun writeErrorToast(msg: String) = t("Write error: $msg", "Lỗi ghi: $msg")
+    fun a11yFailedToast(msg: String) = t("Accessibility: $msg", "Trợ năng: $msg")
     val notConnectedToast get() = t("Not connected", "Chưa kết nối")
     val masterDescOn get() = t("On: arrows move, OK clicks", "Đang bật: mũi tên di chuyển, OK để click")
     val masterDescConnectedOff get() = t("Virtual mouse created, turning off", "Đã tạo chuột ảo, đang tắt")
@@ -118,6 +125,8 @@ object Strings {
     val slotLeftClickDesc get() = t("Hold to drag", "Giữ để kéo thả")
     val slotRightClickTitle get() = t("Right click", "Click phải")
     val slotRightClickDesc get() = t("Leave unset: the Back key still works normally", "Để trống: phím Back vẫn hoạt động bình thường")
+    val slotMiddleClickTitle get() = t("Middle click", "Click giữa")
+    val slotMiddleClickDesc get() = t("Unset by default", "Mặc định để trống")
     val slotScrollUpTitle get() = t("Scroll up", "Cuộn lên")
     val slotScrollUpDesc get() = t("Hold to scroll continuously", "Giữ để cuộn liên tục")
     val slotScrollDownTitle get() = t("Scroll down", "Cuộn xuống")

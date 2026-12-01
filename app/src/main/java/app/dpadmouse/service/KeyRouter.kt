@@ -47,6 +47,10 @@ object KeyRouter {
             if (down) { if (first) engine.buttonDown(HidMouse.BTN_RIGHT) } else engine.buttonUp(HidMouse.BTN_RIGHT)
             return true
         }
+        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.middleClickKey) {
+            if (down) { if (first) engine.buttonDown(HidMouse.BTN_MIDDLE) } else engine.buttonUp(HidMouse.BTN_MIDDLE)
+            return true
+        }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollUpKey) {
             engine.setScroll(if (down) 1 else 0)
             return true

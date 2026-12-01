@@ -43,8 +43,9 @@ object DLog {
             'W' -> Log.w(TAG, msg, tr)
             else -> Log.e(TAG, msg, tr)
         }
-        val text = "${fmt.format(Date())} $level $msg" + (tr?.let { " [$it]" } ?: "")
         synchronized(this) {
+            // SimpleDateFormat is not thread-safe: format under the same lock that guards the buffer.
+            val text = "${fmt.format(Date())} $level $msg" + (tr?.let { " [$it]" } ?: "")
             entries.addLast(Entry(level, text))
             while (entries.size > MAX_LINES) entries.removeFirst()
         }

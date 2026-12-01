@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
             Slot(Strings.slotToggleTitle, Strings.slotToggleDesc, prefs::toggleKey),
             Slot(Strings.slotLeftClickTitle, Strings.slotLeftClickDesc, prefs::clickKey),
             Slot(Strings.slotRightClickTitle, Strings.slotRightClickDesc, prefs::rightClickKey),
+            Slot(Strings.slotMiddleClickTitle, Strings.slotMiddleClickDesc, prefs::middleClickKey),
             Slot(Strings.slotScrollUpTitle, Strings.slotScrollUpDesc, prefs::scrollUpKey),
             Slot(Strings.slotScrollDownTitle, Strings.slotScrollDownDesc, prefs::scrollDownKey),
             Slot(Strings.slotScrollLeftTitle, Strings.slotScrollLeftDesc, prefs::scrollLeftKey),
@@ -189,6 +190,7 @@ class MainActivity : ComponentActivity() {
                         onClear = { i ->
                             val s = slots[i]
                             s.prop.set(KeyEvent.KEYCODE_UNKNOWN)
+                            MouseHub.refreshGrabKeys() // the helper must stop blocking the cleared key at once
                             render()
                             toast(Strings.keyClearedToast(s.title))
                         },
@@ -428,7 +430,7 @@ class MainActivity : ComponentActivity() {
             MouseHub.state == MouseHub.State.CONNECTING -> Unit
             // ON but the accessibility service is dead: repair it instead of switching OFF.
             MouseHub.mouseModeOn && !MouseHub.keysReady -> {
-                toast(Strings.a11yEnablingToast)
+                if (!prefs.grabOnly) toast(Strings.a11yEnablingToast)
                 MouseHub.setMouseMode(true)
             }
             MouseHub.mouseModeOn -> MouseHub.setMouseMode(false)

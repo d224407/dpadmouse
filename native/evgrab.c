@@ -226,6 +226,11 @@ static void add_dev(const char *path) {
     d->ui = -1;
     snprintf(d->path, sizeof d->path, "%s", path);
     if (grabbed && grab_dev(d, 1) < 0) {
+        /* The clone may already exist: destroy it, or it lingers as a ghost device until exit. */
+        if (d->ui >= 0) {
+            ioctl(d->ui, UI_DEV_DESTROY);
+            close(d->ui);
+        }
         close(fd);
         return;
     }
@@ -336,6 +341,14 @@ static int on_device(struct dev *d) {
     for (size_t i = 0; i < (size_t)r / sizeof ie[0]; i++) {
         struct input_event *e = &ie[i];
         if (e->type == EV_KEY && consumed(e->code)) {
+            /* Pressed while the key was still passed through (mode switched mid-hold): release it on
+             * the clone too, or the system keeps a stuck key. */
+            if (e->value == 0 && d->ui >= 0 && e->code <= KEY_MAX && tbit(d->fwd, e->code)) {
+                d->fwd[e->code / 8] &= (unsigned char)~(1 << (e->code % 8));
+                emit(d->ui, EV_KEY, e->code, 0);
+                emit(d->ui, EV_SYN, SYN_REPORT, 0);
+                continue;
+            }
             if (e->value != 2) out("E %d %d\n", e->code, e->value);
             continue;
         }

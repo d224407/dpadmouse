@@ -58,6 +58,11 @@ class Prefs(context: Context) {
     var scrollDownKey: Int = sp.getInt("key_scroll_down", DEF_SCROLL_DOWN)
         set(v) { field = v; sp.edit().putInt("key_scroll_down", v).apply() }
 
+    // Middle click: unmapped by default.
+    @Volatile
+    var middleClickKey: Int = sp.getInt("key_middle", KeyEvent.KEYCODE_UNKNOWN)
+        set(v) { field = v; sp.edit().putInt("key_middle", v).apply() }
+
     // Horizontal scroll: unmapped by default.
     @Volatile
     var scrollLeftKey: Int = sp.getInt("key_scroll_left", KeyEvent.KEYCODE_UNKNOWN)
@@ -137,6 +142,7 @@ class Prefs(context: Context) {
         toggleKey = DEF_TOGGLE
         clickKey = DEF_CLICK
         rightClickKey = KeyEvent.KEYCODE_UNKNOWN
+        middleClickKey = KeyEvent.KEYCODE_UNKNOWN
         scrollUpKey = DEF_SCROLL_UP
         scrollDownKey = DEF_SCROLL_DOWN
         scrollLeftKey = KeyEvent.KEYCODE_UNKNOWN

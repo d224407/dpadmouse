@@ -134,6 +134,7 @@ object MouseHub {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
         prefs = Prefs(appContext)
+        Strings.lang = prefs.language // toasts and the notification can appear before any Activity runs
         // If mouse mode was on the last time the app ran, connect and turn it back
         // on automatically instead of waiting for the user to tap it again.
         if (prefs.wasMouseOn) {
@@ -160,20 +161,20 @@ object MouseHub {
             try {
                 teardown()
                 val b = createBackend().also { created = it }
-                b.onDisconnected = { onBackendLost("Lost connection to ${b.label}") }
+                b.onDisconnected = { onBackendLost(Strings.lostConnectionToast(b.label)) }
                 DLog.i("Connecting via ${b.label}")
                 b.connect()
                 b.startHid()
                 b.writeHid(HidMouse.registerJson())
                 backend = b
-                engine = CursorEngine(b, prefs) { t -> onBackendLost("Write error: ${t.message}") }
+                engine = CursorEngine(b, prefs) { t -> onBackendLost(Strings.writeErrorToast(t.message ?: t.javaClass.simpleName)) }
                 if (prefs.grabOnly) startGrab(b)
                 state = State.CONNECTED
                 DLog.i("Virtual HID mouse created. Toggle mouse mode with the mapped key.")
                 if (DebugTools.ENABLED) DebugTools.onAdbConnected(appContext)
                 grantSecureSettings(b)
                 allowBackground(b)
-                if (enableAfterConnect) setMouseMode(true) else scheduleIdleDisconnect()
+                if (enableAfterConnect) setMouseMode(true, retryGrab = false) else scheduleIdleDisconnect()
             } catch (t: Throwable) {
                 DLog.e("Connection failed: ${t.message}", t)
                 // A half-open backend was never stored in `backend`, so teardown() can't see it: close it
@@ -182,7 +183,7 @@ object MouseHub {
                 lastError = t.message ?: t.javaClass.simpleName
                 teardown()
                 state = State.DISCONNECTED
-                toast("Error: $lastError")
+                toast(Strings.connectErrorToast(lastError.orEmpty()))
             } finally {
                 enableAfterConnect = false
             }
@@ -239,21 +240,28 @@ object MouseHub {
     fun toggleFromService() {
         when (state) {
             State.CONNECTED -> setMouseMode(!mouseModeOn)
-            State.CONNECTING -> toast("Connecting…")
+            State.CONNECTING -> toast(Strings.statusConnecting)
             State.DISCONNECTED -> {
-                toast("Connecting to shell…")
+                toast(Strings.connectingToast)
                 enableAfterConnect = true
                 connect()
             }
         }
     }
 
-    fun setMouseMode(on: Boolean) {
+    /** [retryGrab] = false right after connect(), which has just tried to start the EVIOCGRAB helper itself. */
+    fun setMouseMode(on: Boolean, retryGrab: Boolean = true) {
         if (on && state != State.CONNECTED) return
         if (mouseModeOn == on) {
-            // Already ON but the service is dead (disabled / crashed / stale): just repair it. This is what
-            // used to need an OFF tap followed by an ON tap.
-            if (on && !prefs.grabOnly) ensureService()
+            // Already ON but key capture is dead (service disabled / crashed / stale, or the helper never
+            // came up): just repair it. This is what used to need an OFF tap followed by an ON tap.
+            if (on) {
+                if (prefs.grabOnly) {
+                    if (grab == null) refreshGrabKeys()
+                } else {
+                    ensureService()
+                }
+            }
             return
         }
         mouseModeOn = on
@@ -262,7 +270,8 @@ object MouseHub {
             main.removeCallbacks(idleRunnable)
             startKeepAlive()
             if (prefs.grabOnly) {
-                grab?.refresh()
+                // A helper that failed to start (remote asleep) or died is started again here.
+                if (grab != null) grab?.refresh() else if (retryGrab) refreshGrabKeys()
             } else {
                 startWatching()
                 ensureService()
@@ -275,7 +284,7 @@ object MouseHub {
             scheduleIdleDisconnect()
         }
         DLog.i("Mouse mode: ${if (on) "ON" else "OFF"}")
-        toast(if (on) "Mouse: ON" else "Mouse: OFF")
+        toast(if (on) Strings.mouseOnToast else Strings.mouseOffToast)
         notifyChanged()
     }
 
@@ -357,7 +366,7 @@ object MouseHub {
         enableAccessibilityService { r ->
             r.onFailure {
                 DLog.w("Enable accessibility failed: ${it.message}")
-                toast("Accessibility: ${it.message}")
+                toast(Strings.a11yFailedToast(it.message.orEmpty()))
             }
         }
     }
