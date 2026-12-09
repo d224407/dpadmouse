@@ -29,7 +29,6 @@ import app.dpadmouse.DLog
 import app.dpadmouse.DebugTools
 import app.dpadmouse.MouseHub
 import app.dpadmouse.Strings
-import app.dpadmouse.service.KeepAliveService
 
 @Composable
 fun DiagnosticsScreen(nav: Nav) {
@@ -94,7 +93,7 @@ fun DiagnosticsScreen(nav: Nav) {
             row {
                 PrefRow(
                     Strings.keepAliveRowName, it,
-                    summary = if (KeepAliveService.running) Strings.keepAliveRunning else Strings.keepAliveStopped
+                    summary = if (MouseHub.mouseModeOn) Strings.keepAliveRunning else Strings.keepAliveStopped
                 )
             }
             row {
