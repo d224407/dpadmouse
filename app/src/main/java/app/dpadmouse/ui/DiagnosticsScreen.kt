@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.dpadmouse.DLog
 import app.dpadmouse.DebugTools
 import app.dpadmouse.MouseHub
+import app.dpadmouse.R
 import app.dpadmouse.Strings
 
 @Composable
@@ -134,7 +133,7 @@ fun DiagnosticsScreen(nav: Nav) {
         AlertDialog(
             onDismissRequest = { report = null },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { report = null }) { Text(Strings.closeBtn) } }
+            confirmButton = { ExpButton(Strings.closeBtn, onClick = { report = null }, kind = BtnKind.TEXT) }
         )
     }
 }
@@ -149,18 +148,18 @@ fun LogScreen() {
 
     PrefScreen(Strings.logTitle) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { rev++ }) { Text("\u21BB") }
-            OutlinedButton(onClick = {
+            ExpButton("", onClick = { rev++ }, kind = BtnKind.OUTLINED, icon = R.drawable.ic_refresh)
+            ExpButton(Strings.logCopyBtn, kind = BtnKind.OUTLINED, onClick = {
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                     .setPrimaryClip(ClipData.newPlainText("log", DLog.dumpAll()))
                 Toast.makeText(ctx, Strings.logCopiedToast, Toast.LENGTH_SHORT).show()
-            }) { Text(Strings.logCopyBtn) }
-            OutlinedButton(onClick = {
+            })
+            ExpButton(Strings.logSaveBtn, kind = BtnKind.OUTLINED, onClick = {
                 DebugTools.saveLog(ctx, DLog.dumpAll()) { msg ->
                     Toast.makeText(ctx, Strings.logSavedPrefix + msg, Toast.LENGTH_LONG).show()
                 }
-            }) { Text(Strings.logSaveBtn) }
-            OutlinedButton(onClick = { DLog.clear(); rev++ }) { Text(Strings.logClearBtn) }
+            })
+            ExpButton(Strings.logClearBtn, onClick = { DLog.clear(); rev++ }, kind = BtnKind.OUTLINED)
         }
         Column {
             lines.forEach { Text(it.text, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }

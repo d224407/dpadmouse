@@ -156,6 +156,24 @@ object Strings {
     val stepShizuku get() = t("Waiting for Shizuku permission…", "Đang chờ quyền Shizuku…")
     val stepAdb get() = t("Connecting to local ADB. Allow the request on the screen.", "Đang kết nối ADB cục bộ. Hãy cho phép yêu cầu trên màn hình.")
     val retryBtn get() = t("Try again", "Thử lại")
+    val pairingWaiting get() = t("Waiting for the pairing dialog\u2026", "Đang chờ hộp thoại ghép nối\u2026")
+    fun pairingFound(port: Int) = t("Pairing port $port. Type the code below.", "Cổng ghép nối $port. Nhập mã bên dưới.")
+    val pairingBadCode get() = t("The code has 6 digits", "Mã gồm 6 chữ số")
+    val pairWithCodeTitle get() = t("Pair with code", "Ghép nối bằng mã")
+    val pairWithCodeDesc get() = t(
+        "Wireless debugging: pair this app using the 6-digit code.",
+        "Gỡ lỗi không dây: ghép nối ứng dụng bằng mã 6 chữ số."
+    )
+    val pairingServiceRow get() = t("Pairing service", "Dịch vụ ghép nối")
+    val pairingNotFound get() = t("Not found yet. Open the pairing dialog.", "Chưa thấy. Hãy mở hộp thoại ghép nối.")
+    fun pairingPortFound(port: String) = t("Found, port $port", "Đã thấy, cổng $port")
+    val openDevSettingsBtn get() = t("Developer options", "Tùy chọn nhà phát triển")
+    val pairFromNotificationBtn get() = t("Enter code in notification", "Nhập mã trong thông báo")
+    val notificationDeniedToast get() = t("Notification permission is needed", "Cần quyền thông báo")
+    val backspaceDesc get() = t("Delete", "Xoá")
+    val updateNowBtn get() = t("Install", "Cài đặt")
+    val enabledState get() = t("On", "Bật")
+    val disabledState get() = t("Off", "Tắt")
     val pairingTitle get() = t("Wireless debugging pairing", "Ghép nối gỡ lỗi không dây")
     val pairingDesc get() = t(
         "Open Developer options > Wireless debugging > Pair device with pairing code, then enter the port and code shown there.",

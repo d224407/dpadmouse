@@ -2,8 +2,6 @@ package app.dpadmouse.ui
 
 import android.view.KeyEvent
 import android.widget.Toast
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalContext
 import app.dpadmouse.MouseHub
+import app.dpadmouse.R
 import app.dpadmouse.Strings
 
 /** Keys that are never blocked: the built-in ones plus the user's own list (select a key to remove it). */
@@ -30,9 +29,9 @@ fun ProtectedScreen() {
         PrefGroup {
             row { PrefRow(Strings.protectedBuiltin, it) }
             custom.forEach { (scan, key) ->
-                row { shape ->
+                row { pos ->
                     PrefRow(
-                        keyLabel(key), shape, summary = "scan $scan",
+                        keyLabel(key), pos, summary = "scan $scan",
                         onClick = { prefs.removeWhitelist(scan); MouseHub.refreshGrabKeys(); rev++ },
                         trailing = { KeyChip(Strings.removeBtn) }
                     )
@@ -40,7 +39,7 @@ fun ProtectedScreen() {
             }
         }
         PrefHeader("")
-        Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text(Strings.whitelistAddBtn) }
+        ExpButton(Strings.whitelistAddBtn, onClick = { adding = true }, modifier = Modifier.fillMaxWidth(), icon = R.drawable.ic_check)
     }
 
     if (adding) {

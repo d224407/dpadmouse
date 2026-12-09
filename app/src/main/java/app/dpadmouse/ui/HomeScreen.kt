@@ -1,23 +1,26 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package app.dpadmouse.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,16 +30,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.dpadmouse.BuildConfig
 import app.dpadmouse.MouseHub
+import app.dpadmouse.R
 import app.dpadmouse.Strings
 import app.dpadmouse.Updater
 
 @Composable
 fun HomeScreen(nav: Nav, onLanguage: (String) -> Unit) {
     val ctx = LocalContext.current
+    val tv = LocalIsTv.current
     rememberHubTick()
     val prefs = MouseHub.prefs
     var rev by remember { mutableIntStateOf(0) }
@@ -98,7 +105,8 @@ fun HomeScreen(nav: Nav, onLanguage: (String) -> Unit) {
                             Updater.install(ctx, rel) { msg ->
                                 Toast.makeText(ctx, Strings.updateFailed(msg), Toast.LENGTH_LONG).show()
                             }
-                        }
+                        },
+                        trailing = { KeyChip(Strings.updateNowBtn) }
                     )
                 }
             }
@@ -109,15 +117,22 @@ fun HomeScreen(nav: Nav, onLanguage: (String) -> Unit) {
     if (languageDialog) {
         AlertDialog(
             onDismissRequest = { languageDialog = false },
+            shape = RoundedCornerShape(28.dp),
             title = { Text(Strings.languageRowName) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Strings.languages.forEach { l ->
-                        TextButton(onClick = { languageDialog = false; onLanguage(l.code) }) { Text(l.name) }
+                        val selected = l.code == Strings.lang
+                        ExpButton(
+                            l.name,
+                            onClick = { languageDialog = false; onLanguage(l.code) },
+                            modifier = Modifier.fillMaxWidth().autoFocus(tv && selected),
+                            kind = if (selected) BtnKind.TONAL else BtnKind.TEXT
+                        )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { languageDialog = false }) { Text(Strings.cancelBtn) } }
+            confirmButton = { ExpButton(Strings.cancelBtn, onClick = { languageDialog = false }, kind = BtnKind.TEXT) }
         )
     }
 }
@@ -138,8 +153,6 @@ private fun connectionSummary(): String {
 @Composable
 private fun MouseHero() {
     val cs = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
     val on = MouseHub.mouseModeOn
     val desc = when {
         MouseHub.state == MouseHub.State.CONNECTING -> Strings.masterDescConnecting
@@ -147,20 +160,13 @@ private fun MouseHero() {
         MouseHub.state == MouseHub.State.CONNECTED -> Strings.masterDescConnectedOff
         else -> Strings.masterDescDefault
     }
-    Surface(
+    ExpCard(
         onClick = { MouseHub.toggleFromService() },
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = if (on) cs.primaryContainer else cs.surfaceContainerHigh,
-        contentColor = if (on) cs.onPrimaryContainer else cs.onSurface,
-        border = if (focused) BorderStroke(3.dp, cs.primary) else null,
-        interactionSource = src
+        modifier = Modifier.padding(top = 8.dp),
+        emphasized = on
     ) {
-        Row(
-            Modifier.padding(28.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            HeroBadge(on)
             Column(Modifier.weight(1f)) {
                 Text(Strings.mouseModeRow, style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(4.dp))
@@ -171,7 +177,32 @@ private fun MouseHero() {
                     color = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant
                 )
             }
-            Switch(checked = on, onCheckedChange = null)
+            ExpSwitch(on)
         }
+    }
+}
+
+/** Icon in a shape that morphs from a rounded square (off) to a circle (on). */
+@Composable
+private fun HeroBadge(on: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val corner by animateDpAsState(
+        targetValue = if (on) 32.dp else 18.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "badge"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (on) cs.primary else cs.surfaceContainerHighest,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "badgeColor"
+    )
+    Box(
+        Modifier.size(64.dp).clip(RoundedCornerShape(corner.value.coerceAtLeast(0f).dp)).background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_mouse), contentDescription = null,
+            tint = if (on) cs.onPrimary else cs.onSurfaceVariant, modifier = Modifier.size(32.dp)
+        )
     }
 }

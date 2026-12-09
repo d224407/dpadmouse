@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import app.dpadmouse.R
 
@@ -33,5 +36,9 @@ fun DpadTheme(content: @Composable () -> Unit) {
         outline = colorResource(R.color.md_outline),
         outlineVariant = colorResource(R.color.md_outline_variant)
     )
-    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
+    val ctx = LocalContext.current
+    val tv = remember { detectTv(ctx) }
+    CompositionLocalProvider(LocalIsTv provides tv) {
+        MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
+    }
 }

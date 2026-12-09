@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,10 +74,10 @@ fun KeysScreen() {
     PrefScreen(Strings.mapKeysTitle) {
         PrefGroup {
             all.forEach { slot ->
-                row { shape ->
+                row { pos ->
                     @Suppress("UNUSED_EXPRESSION") rev
                     PrefRow(
-                        slot.title, shape,
+                        slot.title, pos,
                         onClick = { learning = slot },
                         onLongClick = {
                             slot.set(prefs, KeyEvent.KEYCODE_UNKNOWN)
@@ -94,10 +91,11 @@ fun KeysScreen() {
             }
         }
         PrefHeader("")
-        OutlinedButton(
+        ExpButton(
+            Strings.resetDefaultsBtn,
             onClick = { prefs.resetKeys(); MouseHub.refreshGrabKeys(); rev++ },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(Strings.resetDefaultsBtn) }
+            modifier = Modifier.fillMaxWidth(), kind = BtnKind.OUTLINED
+        )
     }
 
     learning?.let { slot ->
@@ -130,17 +128,6 @@ fun KeysScreen() {
     }
 }
 
-@Composable
-fun KeyChip(text: String) {
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-        )
-    }
-}
-
 /**
  * Waits for a key on the controller. While open, the accessibility service and the grab helper release
  * every key, so the pressed key (even the mouse on/off key) reaches this dialog. Back cancels.
@@ -162,7 +149,7 @@ fun LearnKeyDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(dismissOnClickOutside = false)) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { ev ->
                 val k = ev.nativeKeyEvent
@@ -189,8 +176,8 @@ fun LearnKeyDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (allowClear) TextButton(onClick = onClear) { Text(Strings.dontUseKeyBtn) }
-                    Button(onClick = onDismiss) { Text(Strings.cancelBtn) }
+                    if (allowClear) ExpButton(Strings.dontUseKeyBtn, onClear, kind = BtnKind.TEXT)
+                    ExpButton(Strings.cancelBtn, onDismiss, kind = BtnKind.TONAL)
                 }
             }
         }

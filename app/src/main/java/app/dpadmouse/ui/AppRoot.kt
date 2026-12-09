@@ -1,7 +1,18 @@
 package app.dpadmouse.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +20,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
 import app.dpadmouse.MouseHub
 import app.dpadmouse.Strings
 
@@ -22,6 +34,7 @@ class Nav(private val stack: SnapshotStateList<Route>) {
     fun home() { stack.clear(); stack.add(Route.HOME) }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppRoot(onExit: () -> Unit) {
     val prefs = MouseHub.prefs
@@ -32,18 +45,32 @@ fun AppRoot(onExit: () -> Unit) {
     BackHandler { if (nav.canPop) nav.pop() else onExit() }
 
     DpadTheme {
-        key(langRev) {
-            when (nav.current) {
-                Route.HOME -> HomeScreen(nav) { code ->
-                    Strings.lang = code
-                    prefs.language = code
-                    langRev++
+        val ms = MaterialTheme.motionScheme
+        CompositionLocalProvider(LocalNav provides nav) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                AnimatedContent(
+                    targetState = nav.current,
+                    transitionSpec = {
+                        (fadeIn(ms.defaultEffectsSpec()) + scaleIn(ms.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
+                            fadeOut(ms.fastEffectsSpec())
+                    },
+                    label = "route"
+                ) { route ->
+                    key(langRev) {
+                        when (route) {
+                            Route.HOME -> HomeScreen(nav) { code ->
+                                Strings.lang = code
+                                prefs.language = code
+                                langRev++
+                            }
+                            Route.KEYS -> KeysScreen()
+                            Route.PROTECTED -> ProtectedScreen()
+                            Route.SETUP -> SetupScreen(nav)
+                            Route.DIAG -> DiagnosticsScreen(nav)
+                            Route.LOG -> LogScreen()
+                        }
+                    }
                 }
-                Route.KEYS -> KeysScreen()
-                Route.PROTECTED -> ProtectedScreen()
-                Route.SETUP -> SetupScreen(nav)
-                Route.DIAG -> DiagnosticsScreen(nav)
-                Route.LOG -> LogScreen()
             }
         }
     }
