@@ -12,27 +12,24 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 
 /**
- * Runs commands through the device's own adbd with adb-kt: plain TCP (`adb tcpip 5555`) or
- * Android 11+ wireless debugging (TLS, paired once with a code).
+ * Runs commands through this device's own adbd with adb-kt. Like Dioxamine: first a plain-TCP adbd on
+ * loopback (adb tcpip / network debugging), then Android 11+ wireless debugging found over mDNS.
+ * Each endpoint is tried with TLS first, then plain TCP.
  */
-class AdbBackend(
-    private val context: Context,
-    private val host: String,
-    private val port: Int,
-    private val mode: AdbMode
-) : ShellBackend {
+class AdbBackend(private val context: Context) : ShellBackend {
 
     override var onHidOutput: ((String) -> Unit)? = null
     override var onDisconnected: (() -> Unit)? = null
 
-    @Volatile private var via = "TCP"
-    override val label get() = "ADB $via $host:$port"
+    @Volatile private var endpoint = "127.0.0.1"
+    override val label get() = "ADB $endpoint"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var client: AdbClient? = null
@@ -49,27 +46,41 @@ class AdbBackend(
 
     private suspend fun open(): AdbClient {
         val keys = keyProvider(context)
-        return when (mode) {
-            AdbMode.TCP -> AdbClient.connectTcp(host, port, keys, HANDSHAKE_MS)
-            AdbMode.TLS -> AdbClient.connectTls(host, port, keys, handshakeTimeoutMs = HANDSHAKE_MS).also { via = "TLS" }
-            AdbMode.AUTO -> openAuto(keys)
+        var failure: Throwable? = null
+
+        blocking { LocalAdbDetector.detect() }?.let { target ->
+            try {
+                return dial(target.port, keys)
+            } catch (e: Exception) {
+                DLog.w("Local adbd on ${target.port} failed: ${e.message}")
+                failure = e
+            }
         }
+
+        val tlsPort = blocking { AdbDiscovery.findPort(context, AdbDiscovery.CONNECT, DISCOVERY_MS) }
+        if (tlsPort != null) {
+            try {
+                return dial(tlsPort, keys)
+            } catch (e: Exception) {
+                throw AdbSetupException("Wireless debugging found but not paired", needsPairing = true, cause = e)
+            }
+        }
+        throw AdbSetupException(failure?.message ?: "ADB debugging is not enabled", cause = failure)
     }
 
-    private suspend fun openAuto(keys: FileKeyProvider): AdbClient {
-        val tcpError = try {
-            return AdbClient.connectTcp(host, port, keys, HANDSHAKE_MS)
+    /** TLS first (wireless debugging), plain TCP as fallback. */
+    private suspend fun dial(port: Int, keys: FileKeyProvider): AdbClient {
+        val tlsError = try {
+            return AdbClient.connectTls("127.0.0.1", port, keys, handshakeTimeoutMs = HANDSHAKE_MS)
+                .also { endpoint = "127.0.0.1:$port (TLS)" }
+        } catch (e: AdbException.NotPaired) {
+            throw e
         } catch (e: Exception) {
             e
         }
-        DLog.w("Plain TCP failed (${tcpError.message}); looking for wireless debugging")
-        val tlsPort = blocking { AdbDiscovery.findPort(context, AdbDiscovery.CONNECT, DISCOVERY_MS) }
-            ?: throw AdbSetupException(tcpError.message ?: "ADB is not reachable", cause = tcpError)
-        return try {
-            AdbClient.connectTls(host, tlsPort, keys, handshakeTimeoutMs = HANDSHAKE_MS).also { via = "TLS" }
-        } catch (e: Exception) {
-            throw AdbSetupException("Wireless debugging found but not paired", needsPairing = true, cause = e)
-        }
+        DLog.w("TLS on $port failed (${tlsError.message}); trying plain TCP")
+        return AdbClient.connectTcp("127.0.0.1", port, keys, HANDSHAKE_MS)
+            .also { endpoint = "127.0.0.1:$port" }
     }
 
     override fun exec(command: String, timeoutMs: Long): String {
@@ -163,8 +174,7 @@ class AdbBackend(
         throw IOException(e.message ?: e.javaClass.simpleName, e)
     }
 
-    private suspend fun <T> blocking(block: () -> T): T =
-        kotlinx.coroutines.runInterruptible(Dispatchers.IO, block = block)
+    private suspend fun <T> blocking(block: () -> T): T = runInterruptible(Dispatchers.IO, block = block)
 
     companion object {
         private const val HANDSHAKE_MS = 30_000L // waits for the user to tap "Allow USB debugging?"

@@ -25,20 +25,13 @@ object Strings {
     val languageRowName get() = t("Language", "Ngôn ngữ")
 
     // --- Common buttons
-    val okBtn get() = t("OK", "OK")
     val cancelBtn get() = t("Cancel", "Huỷ")
 
     // --- Virtual mouse section
     val mouseModeRow get() = t("Mouse mode", "Chế độ chuột")
 
     // --- Local ADB section
-    val sectionLocalAdb get() = t("Local ADB", "ADB cục bộ")
     val statusRowName get() = t("Status", "Trạng thái")
-    val addressRowName get() = t("Address", "Địa chỉ")
-    val portRowName get() = t("Port", "Cổng")
-    val portRowDesc get() = t("Select to edit. Enable with: adb tcpip 5555", "Chọn để sửa. Bật bằng: adb tcpip 5555")
-    val invalidPortToast get() = t("Port must be 1-65535", "Cổng phải từ 1-65535")
-    val connectBtn get() = t("Connect", "Kết nối")
     val disconnectBtn get() = t("Disconnect", "Ngắt kết nối")
 
     // --- Control section
@@ -155,13 +148,11 @@ object Strings {
     val connectionRowName get() = t("Connection", "Kết nối")
     val sectionAbout get() = t("About", "Giới thiệu")
     val setupTitle get() = t("Set up", "Thiết lập")
-    val setupAutoTitle get() = t("Automatic", "Tự động")
-    val setupAutoDesc get() = t(
-        "Shizuku or local ADB. Just allow the permission request, everything else is automatic.",
-        "Shizuku hoặc ADB cục bộ. Chỉ cần cho phép yêu cầu quyền, phần còn lại tự động."
+    val setupAdbDesc get() = t(
+        "Finds this device's ADB by itself. Allow the debugging request on the screen.",
+        "Tự tìm ADB của thiết bị này. Hãy cho phép yêu cầu gỡ lỗi trên màn hình."
     )
-    val setupManualTitle get() = t("Manual", "Thủ công")
-    val setupManualDesc get() = t("Choose the method and enter the connection details yourself.", "Tự chọn phương thức và nhập thông tin kết nối.")
+    val setupShizukuDesc get() = t("Allow the Shizuku permission request.", "Cho phép yêu cầu quyền Shizuku.")
     val stepShizuku get() = t("Waiting for Shizuku permission…", "Đang chờ quyền Shizuku…")
     val stepAdb get() = t("Connecting to local ADB. Allow the request on the screen.", "Đang kết nối ADB cục bộ. Hãy cho phép yêu cầu trên màn hình.")
     val retryBtn get() = t("Try again", "Thử lại")
@@ -174,15 +165,10 @@ object Strings {
     val pairingCode get() = t("Pairing code", "Mã ghép nối")
     val pairBtn get() = t("Pair", "Ghép nối")
     val pairedToast get() = t("Paired", "Đã ghép nối")
-    val methodRowName get() = t("Method", "Phương thức")
     val methodAdb get() = t("Local ADB", "ADB cục bộ")
     val methodShizuku get() = "Shizuku"
     val shizukuNotRunning get() = t("Shizuku is not running", "Shizuku chưa chạy")
     val shizukuDenied get() = t("Shizuku permission was denied", "Quyền Shizuku bị từ chối")
-    val modeRowName get() = t("Connection type", "Kiểu kết nối")
-    val modeAuto get() = t("Automatic (TCP, then wireless debugging)", "Tự động (TCP, rồi gỡ lỗi không dây)")
-    val modeTcp get() = t("ADB over TCP", "ADB qua TCP")
-    val modeTls get() = t("Wireless debugging (TLS)", "Gỡ lỗi không dây (TLS)")
     val removeBtn get() = t("Remove", "Xoá")
     val keyUnreadableToast get() = t("Could not read this key", "Không đọc được phím này")
     val logCopyBtn get() = t("Copy", "Sao chép")

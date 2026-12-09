@@ -2,7 +2,6 @@ package app.dpadmouse
 
 import android.content.Context
 import android.view.KeyEvent
-import app.dpadmouse.shell.AdbMode
 
 /**
  * Settings. Values read on hot paths (every key event, every cursor tick) are cached in memory
@@ -11,22 +10,10 @@ import app.dpadmouse.shell.AdbMode
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("dpadmouse", Context.MODE_PRIVATE)
 
-    var host: String
-        get() = sp.getString("host", "127.0.0.1") ?: "127.0.0.1"
-        set(v) = sp.edit().putString("host", v).apply()
-
-    var port: Int
-        get() = sp.getInt("port", 5555)
-        set(v) = sp.edit().putInt("port", v).apply()
-
     /** How shell access is obtained: [METHOD_ADB] (local adbd) or [METHOD_SHIZUKU]. */
     var method: String
         get() = sp.getString("method", METHOD_ADB) ?: METHOD_ADB
         set(v) = sp.edit().putString("method", v).apply()
-
-    var adbMode: AdbMode
-        get() = runCatching { AdbMode.valueOf(sp.getString("adb_mode", "AUTO") ?: "AUTO") }.getOrDefault(AdbMode.AUTO)
-        set(v) = sp.edit().putString("adb_mode", v.name).apply()
 
     /** False until the first-run setup connected once (existing installs that ran before skip it). */
     var setupDone: Boolean

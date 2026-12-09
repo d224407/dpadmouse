@@ -1,6 +1,5 @@
 package app.dpadmouse.ui
 
-import android.content.Context
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -14,21 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,7 +38,6 @@ import app.dpadmouse.Prefs
 import app.dpadmouse.Strings
 import app.dpadmouse.shell.AdbBackend
 import app.dpadmouse.shell.AdbDiscovery
-import app.dpadmouse.shell.AdbMode
 import app.dpadmouse.shell.ShizukuBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,7 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import kotlin.coroutines.resume
 
-private enum class Stage { CHOOSE, WORKING, PAIR, MANUAL, FAILED }
+private enum class Stage { CHOOSE, WORKING, PAIR, FAILED }
 
 private sealed interface Outcome {
     data object Done : Outcome
@@ -72,7 +65,6 @@ private const val SHIZUKU_REQUEST = 4711
  */
 @Composable
 fun SetupScreen(nav: Nav) {
-    val ctx = LocalContext.current
     val prefs = MouseHub.prefs
     val scope = rememberCoroutineScope()
     rememberHubTick()
@@ -80,11 +72,14 @@ fun SetupScreen(nav: Nav) {
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
+    var method by remember { mutableStateOf(Prefs.METHOD_ADB) }
 
-    fun run(block: suspend () -> Outcome) {
+    fun run(m: String) {
+        method = m
         stage = Stage.WORKING
         job = scope.launch {
-            when (val o = block()) {
+            val o = if (m == Prefs.METHOD_SHIZUKU) shizukuConnect { status = it } else adbConnect { status = it }
+            when (o) {
                 Outcome.Done -> { prefs.setupDone = true; nav.home() }
                 Outcome.NeedsPairing -> stage = Stage.PAIR
                 is Outcome.Failed -> { error = o.message; stage = Stage.FAILED }
@@ -99,27 +94,16 @@ fun SetupScreen(nav: Nav) {
 
     PrefScreen(Strings.setupTitle) {
         when (stage) {
-            Stage.CHOOSE -> Choose(
-                onAuto = { run { autoConnect(ctx) { status = it } } },
-                onManual = { stage = Stage.MANUAL }
-            )
+            Stage.CHOOSE -> Choose(onAdb = { run(Prefs.METHOD_ADB) }, onShizuku = { run(Prefs.METHOD_SHIZUKU) })
             Stage.WORKING -> Working(status)
-            Stage.PAIR -> PairStage(onPaired = { run { connectAndWait() } })
-            Stage.MANUAL -> Manual(
-                onConnect = { run { manualConnect { status = it } } },
-                onPairedConnect = { run { connectAndWait() } }
-            )
-            Stage.FAILED -> Failed(
-                message = error,
-                onRetry = { run { autoConnect(ctx) { status = it } } },
-                onManual = { stage = Stage.MANUAL }
-            )
+            Stage.PAIR -> PairStage(onPaired = { run(Prefs.METHOD_ADB) })
+            Stage.FAILED -> Failed(message = error, onRetry = { run(method) })
         }
     }
 }
 
 @Composable
-private fun Choose(onAuto: () -> Unit, onManual: () -> Unit) {
+private fun Choose(onAdb: () -> Unit, onShizuku: () -> Unit) {
     val connected = MouseHub.state == MouseHub.State.CONNECTED
     if (connected) {
         PrefGroup {
@@ -132,11 +116,12 @@ private fun Choose(onAuto: () -> Unit, onManual: () -> Unit) {
         }
     }
     val wide = LocalConfiguration.current.screenWidthDp >= 700
+    val shizuku = if (ShizukuBackend.available()) Strings.setupShizukuDesc else Strings.shizukuNotRunning
     val a: @Composable (Modifier) -> Unit = { m ->
-        OptionCard(Strings.setupAutoTitle, Strings.setupAutoDesc, emphasized = true, modifier = m, onClick = onAuto)
+        OptionCard(Strings.methodAdb, Strings.setupAdbDesc, emphasized = true, modifier = m, onClick = onAdb)
     }
     val b: @Composable (Modifier) -> Unit = { m ->
-        OptionCard(Strings.setupManualTitle, Strings.setupManualDesc, emphasized = false, modifier = m, onClick = onManual)
+        OptionCard(Strings.methodShizuku, shizuku, emphasized = false, modifier = m, onClick = onShizuku)
     }
     if (wide) {
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -184,7 +169,7 @@ private fun Working(status: String) {
 }
 
 @Composable
-private fun Failed(message: String, onRetry: () -> Unit, onManual: () -> Unit) {
+private fun Failed(message: String, onRetry: () -> Unit) {
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.errorContainer) {
             Text(
@@ -194,7 +179,6 @@ private fun Failed(message: String, onRetry: () -> Unit, onManual: () -> Unit) {
             )
         }
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(Strings.retryBtn) }
-        OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text(Strings.setupManualTitle) }
     }
 }
 
@@ -202,94 +186,6 @@ private fun Failed(message: String, onRetry: () -> Unit, onManual: () -> Unit) {
 private fun PairStage(onPaired: () -> Unit) {
     PrefHeader(Strings.pairingTitle)
     PairingForm(onPaired)
-}
-
-@Composable
-private fun Manual(onConnect: () -> Unit, onPairedConnect: () -> Unit) {
-    val prefs = MouseHub.prefs
-    var rev by remember { mutableIntStateOf(0) }
-    var edit by remember { mutableStateOf<String?>(null) }
-    var typeDialog by remember { mutableStateOf(false) }
-    val ctx = LocalContext.current
-    @Suppress("UNUSED_EXPRESSION") rev
-    val shizuku = prefs.method == Prefs.METHOD_SHIZUKU
-
-    PrefHeader(Strings.methodRowName)
-    PrefGroup {
-        row { PrefRow(Strings.methodAdb, it, onClick = { prefs.method = Prefs.METHOD_ADB; rev++ }, trailing = { RadioButton(!shizuku, null) }) }
-        row {
-            PrefRow(
-                Strings.methodShizuku, it,
-                summary = if (ShizukuBackend.available()) null else Strings.shizukuNotRunning,
-                onClick = { prefs.method = Prefs.METHOD_SHIZUKU; rev++ },
-                trailing = { RadioButton(shizuku, null) }
-            )
-        }
-    }
-
-    if (!shizuku) {
-        PrefHeader(Strings.sectionLocalAdb)
-        PrefGroup {
-            row {
-                PrefRow(
-                    Strings.modeRowName, it, summary = modeLabel(prefs.adbMode),
-                    onClick = { typeDialog = true }
-                )
-            }
-            row { PrefRow(Strings.addressRowName, it, summary = prefs.host, onClick = { edit = "host" }) }
-            row {
-                PrefRow(Strings.portRowName, it, summary = prefs.port.toString() + "\n" + Strings.portRowDesc, onClick = { edit = "port" })
-            }
-        }
-        PrefHeader(Strings.pairingTitle)
-        PairingForm(onPairedConnect)
-    }
-    PrefHeader("")
-    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text(Strings.connectBtn) }
-
-    edit?.let { field ->
-        TextEditDialog(
-            title = if (field == "host") Strings.addressRowName else Strings.portRowName,
-            initial = if (field == "host") prefs.host else prefs.port.toString(),
-            numeric = field == "port",
-            onDismiss = { edit = null },
-            onOk = { value ->
-                if (field == "host") {
-                    if (value.isNotBlank()) prefs.host = value.trim()
-                    edit = null
-                } else {
-                    val p = value.toIntOrNull()
-                    if (p == null || p !in 1..65535) {
-                        Toast.makeText(ctx, Strings.invalidPortToast, Toast.LENGTH_SHORT).show()
-                    } else {
-                        prefs.port = p
-                        edit = null
-                    }
-                }
-                rev++
-            }
-        )
-    }
-    if (typeDialog) {
-        AlertDialog(
-            onDismissRequest = { typeDialog = false },
-            title = { Text(Strings.modeRowName) },
-            text = {
-                Column {
-                    AdbMode.entries.forEach { m ->
-                        TextButton(onClick = { prefs.adbMode = m; typeDialog = false; rev++ }) { Text(modeLabel(m)) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { typeDialog = false }) { Text(Strings.cancelBtn) } }
-        )
-    }
-}
-
-private fun modeLabel(m: AdbMode) = when (m) {
-    AdbMode.AUTO -> Strings.modeAuto
-    AdbMode.TCP -> Strings.modeTcp
-    AdbMode.TLS -> Strings.modeTls
 }
 
 /** Wireless debugging pairing: the pairing port is found automatically while this form is shown. */
@@ -325,7 +221,7 @@ private fun PairingForm(onPaired: () -> Unit) {
             onClick = {
                 busy = true
                 scope.launch {
-                    val r = withContext(Dispatchers.IO) { AdbBackend.pair(ctx, MouseHub.prefs.host, port.toInt(), code) }
+                    val r = withContext(Dispatchers.IO) { AdbBackend.pair(ctx, "127.0.0.1", port.toInt(), code) }
                     busy = false
                     r.onSuccess {
                         Toast.makeText(ctx, Strings.pairedToast, Toast.LENGTH_SHORT).show()
@@ -339,59 +235,24 @@ private fun PairingForm(onPaired: () -> Unit) {
     }
 }
 
-@Composable
-private fun TextEditDialog(title: String, initial: String, numeric: Boolean, onDismiss: () -> Unit, onOk: (String) -> Unit) {
-    var value by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value, onValueChange = { value = it }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Uri)
-            )
-        },
-        confirmButton = { TextButton(onClick = { onOk(value) }) { Text(Strings.okBtn) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.cancelBtn) } }
-    )
-}
-
 // ---------------------------------------------------------------------- connection flows
 
-/** Shizuku when it is running (one permission prompt), otherwise the local adbd (plain TCP, then wireless debugging). */
-private suspend fun autoConnect(ctx: Context, report: (String) -> Unit): Outcome {
-    val prefs = MouseHub.prefs
-    if (ShizukuBackend.available()) {
-        var ok = ShizukuBackend.granted()
-        if (!ok) {
-            report(Strings.stepShizuku)
-            ok = requestShizuku()
-        }
-        if (ok) {
-            prefs.method = Prefs.METHOD_SHIZUKU
-            report(Strings.statusConnecting)
-            return connectAndWait()
-        }
-    }
-    prefs.method = Prefs.METHOD_ADB
-    prefs.adbMode = AdbMode.AUTO
-    prefs.host = "127.0.0.1"
-    prefs.port = 5555
+/** Local adbd: plain TCP or wireless debugging; the system asks the user to allow debugging. */
+private suspend fun adbConnect(report: (String) -> Unit): Outcome {
+    MouseHub.prefs.method = Prefs.METHOD_ADB
     report(Strings.stepAdb)
     return connectAndWait()
 }
 
-private suspend fun manualConnect(report: (String) -> Unit): Outcome {
-    val prefs = MouseHub.prefs
-    if (prefs.method == Prefs.METHOD_SHIZUKU) {
-        if (!ShizukuBackend.available()) return Outcome.Failed(Strings.shizukuNotRunning)
-        if (!ShizukuBackend.granted()) {
-            report(Strings.stepShizuku)
-            if (!requestShizuku()) return Outcome.Failed(Strings.shizukuDenied)
-        }
-    } else {
-        report(Strings.stepAdb)
+/** Shizuku: one permission prompt. */
+private suspend fun shizukuConnect(report: (String) -> Unit): Outcome {
+    if (!ShizukuBackend.available()) return Outcome.Failed(Strings.shizukuNotRunning)
+    if (!ShizukuBackend.granted()) {
+        report(Strings.stepShizuku)
+        if (!requestShizuku()) return Outcome.Failed(Strings.shizukuDenied)
     }
+    MouseHub.prefs.method = Prefs.METHOD_SHIZUKU
+    report(Strings.statusConnecting)
     return connectAndWait()
 }
 

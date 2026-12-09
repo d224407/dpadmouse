@@ -211,7 +211,7 @@ object MouseHub {
 
     private fun createBackend(): ShellBackend =
         if (prefs.method == Prefs.METHOD_SHIZUKU) ShizukuBackend(appContext)
-        else AdbBackend(appContext, prefs.host, prefs.port, prefs.adbMode)
+        else AdbBackend(appContext)
 
     /** Label of the shell in use while connected (for the connection summary). */
     val backendLabel: String? get() = backend?.label
