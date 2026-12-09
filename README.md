@@ -4,7 +4,8 @@ Turns the D-pad of a TV remote or controller into a mouse on Android TV and Andr
 
 ## Features
 
-- System-wide virtual HID mouse: native cursor, wheel and horizontal scroll, created through local ADB (`adb tcpip 5555`).
+- System-wide virtual HID mouse: native cursor, wheel and horizontal scroll, created through Shizuku or the device's own ADB (TCP or Android 11+ wireless debugging with pairing).
+- First-run setup: automatic (just allow the permission request) or manual (method, address, port, pairing code).
 - Smooth cursor with eased acceleration, diagonal movement and adjustable sensitivity.
 - Left, right and middle click; hold a click key to drag.
 - Vertical and horizontal scroll that speeds up while the key is held.

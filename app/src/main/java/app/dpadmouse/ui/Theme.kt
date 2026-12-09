@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package app.dpadmouse.ui
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -10,10 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.colorResource
 import app.dpadmouse.R
 
-/** Dark-only Material 3 Expressive theme; colors come from colors.xml. */
+/** Dark-only Material 3 Expressive theme, colors come from res/values/colors.xml. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DpadTheme(content: @Composable () -> Unit) {
-    val onSurface = colorResource(R.color.md_on_surface)
+    val surface = colorResource(R.color.md_surface)
     val scheme = darkColorScheme(
         primary = colorResource(R.color.md_primary),
         onPrimary = colorResource(R.color.md_on_primary),
@@ -23,10 +22,10 @@ fun DpadTheme(content: @Composable () -> Unit) {
         onSecondaryContainer = colorResource(R.color.md_on_secondary_container),
         errorContainer = colorResource(R.color.md_error_container),
         onErrorContainer = colorResource(R.color.md_on_error_container),
-        background = colorResource(R.color.md_surface),
-        onBackground = onSurface,
-        surface = colorResource(R.color.md_surface),
-        onSurface = onSurface,
+        background = surface,
+        surface = surface,
+        onBackground = colorResource(R.color.md_on_surface),
+        onSurface = colorResource(R.color.md_on_surface),
         onSurfaceVariant = colorResource(R.color.md_on_surface_variant),
         surfaceContainer = colorResource(R.color.md_surface_container),
         surfaceContainerHigh = colorResource(R.color.md_surface_container_high),
@@ -34,9 +33,5 @@ fun DpadTheme(content: @Composable () -> Unit) {
         outline = colorResource(R.color.md_outline),
         outlineVariant = colorResource(R.color.md_outline_variant)
     )
-    MaterialExpressiveTheme(
-        colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        content = content
-    )
+    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
 }

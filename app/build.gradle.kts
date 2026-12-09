@@ -25,12 +25,12 @@ android {
         versionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
         // "owner/repo" for the update check; empty (check disabled) outside CI.
         buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true   // BuildConfig.DEBUG ...
+        compose = true
+        aidl = true   // Shizuku user service interface
     }
 
     compileOptions {
@@ -101,10 +101,18 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.activity.compose)
+
+    // Shell access: adb-kt (TCP + wireless debugging TLS/pairing) and Shizuku
+    implementation(libs.adb.kt)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     // Debug only: automatic leak detection (self-installing, no code needed)
     debugImplementation(libs.leakcanary)

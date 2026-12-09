@@ -23,23 +23,18 @@ object Strings {
 
     // --- Language selection
     val languageRowName get() = t("Language", "Ngôn ngữ")
-    val languageButtonLabel get() = t("Language: ", "Ngôn ngữ: ") + (languages.firstOrNull { it.code == lang }?.name ?: "")
 
     // --- Common buttons
     val okBtn get() = t("OK", "OK")
     val cancelBtn get() = t("Cancel", "Huỷ")
 
     // --- Virtual mouse section
-    val sectionVirtualMouse get() = t("Virtual mouse", "Chuột ảo")
     val mouseModeRow get() = t("Mouse mode", "Chế độ chuột")
-    val subtitleOn get() = t("Mouse mode is ON", "Chế độ chuột đang BẬT")
-    val subtitleOff get() = t("Cursor moves with controller keys", "Con trỏ chuột bằng phím điều khiển")
 
     // --- Local ADB section
     val sectionLocalAdb get() = t("Local ADB", "ADB cục bộ")
     val statusRowName get() = t("Status", "Trạng thái")
     val addressRowName get() = t("Address", "Địa chỉ")
-    val addressRowDesc get() = t("Select to edit. Default 127.0.0.1", "Chọn để sửa. Mặc định 127.0.0.1")
     val portRowName get() = t("Port", "Cổng")
     val portRowDesc get() = t("Select to edit. Enable with: adb tcpip 5555", "Chọn để sửa. Bật bằng: adb tcpip 5555")
     val invalidPortToast get() = t("Port must be 1-65535", "Cổng phải từ 1-65535")
@@ -49,26 +44,16 @@ object Strings {
     // --- Control section
     val sectionControl get() = t("Control", "Điều khiển")
     val sensitivityRowName get() = t("Sensitivity", "Độ nhạy")
-    fun sensitivityDesc(v: Int) = t("$v / 100  -  press Left / Right to adjust", "$v / 100  -  bấm Trái / Phải để chỉnh")
     val mapKeysRowName get() = t("Map keys", "Gán phím")
 
     // --- Accessibility section
     val mouseOnNotification get() = t("Mouse mode is on", "Chế độ chuột đang bật")
     val sectionDiagnostic get() = t("Diagnostic", "Chẩn đoán")
     val a11yNotUsed get() = t("Not used (EVIOCGRAB mode)", "Không dùng (chế độ EVIOCGRAB)")
-    val grabRunning get() = t("Helper running", "Helper đang chạy")
-    val grabOff get() = t("Off", "Tắt")
     val a11yServiceRowName get() = t("Accessibility service", "Dịch vụ trợ năng")
 
     // --- Debug section
     val sectionDebug get() = t("Debug", "Gỡ lỗi")
-    fun storageRowName(dir: String) = t("Write access $dir", "Quyền ghi $dir")
-    val nudgeRightRowName get() = t("Nudge cursor right", "Nhích chuột sang phải")
-    val nudgeRightRowDesc get() = t("Try sending an HID report, no accessibility needed", "Thử gửi report HID, không cần trợ năng")
-    val nudgeDownRowName get() = t("Nudge cursor down", "Nhích chuột xuống")
-    val nudgeDownRowDesc get() = t("Test the vertical axis", "Thử trục dọc")
-    val testClickRowName get() = t("Test click", "Click thử")
-    val testClickRowDesc get() = t("Left button press and release", "Nút trái nhấn rồi nhả")
     val diagnoseRowName get() = t("Diagnose environment", "Chẩn đoán môi trường")
     val diagnoseRowDesc get() = t("uid, Android version, hid command", "uid, phiên bản Android, lệnh hid")
     val openLogRowName get() = t("Open log", "Mở log")
@@ -82,7 +67,6 @@ object Strings {
     fun lostConnectionToast(label: String) = t("Lost connection to $label", "Mất kết nối tới $label")
     fun writeErrorToast(msg: String) = t("Write error: $msg", "Lỗi ghi: $msg")
     fun a11yFailedToast(msg: String) = t("Accessibility: $msg", "Trợ năng: $msg")
-    val notConnectedToast get() = t("Not connected", "Chưa kết nối")
     val masterDescOn get() = t("On: arrows move, OK clicks", "Đang bật: mũi tên di chuyển, OK để click")
     val masterDescConnectedOff get() = t("Virtual mouse created, turning off", "Đã tạo chuột ảo, đang tắt")
     val masterDescConnecting get() = t("Connecting…", "Đang kết nối…")
@@ -98,7 +82,6 @@ object Strings {
     )
     val updateTitle get() = t("Update available", "Có bản cập nhật")
     fun updateMessage(v: String) = t("Version $v is ready to install", "Đã có phiên bản $v để cài đặt")
-    val updateBtn get() = t("Update", "Cập nhật")
     val updateDownloading get() = t("Downloading update…", "Đang tải bản cập nhật…")
     fun updateFailed(msg: String) = t("Update failed: $msg", "Cập nhật lỗi: $msg")
     val mapKeyFirst get() = t("Map a key first to choose the remote", "Hãy gán một phím trước để chọn điều khiển")
@@ -109,38 +92,21 @@ object Strings {
     val whitelistAddBtn get() = t("Add key", "Thêm phím")
     val closeBtn get() = t("Close", "Đóng")
     val grabOnlyRowName get() = t("Block keys with EVIOCGRAB only", "Chỉ chặn phím bằng EVIOCGRAB")
-    val grabNotRunning get() = t("EVIOCGRAB is not running. Turn mouse mode on to start it", "EVIOCGRAB chưa chạy. Bật chế độ chuột để khởi động")
     val a11yEnablingToast get() = t("Enabling accessibility service…", "Đang bật dịch vụ trợ năng…")
     fun toggleDesc(keyName: String) = t("On/off key: $keyName", "Bật/tắt: $keyName")
-    val storageGranted get() = t("Granted", "Đã cấp")
-    val storageNotGranted get() = t("Not granted, select to request", "Chưa cấp, chọn để xin quyền")
     val diagnosePrefix get() = t("Diagnosis:\n", "Chẩn đoán:\n")
     val diagnoseErrorPrefix get() = t("ERROR: ", "LỖI: ")
 
     // --- Map keys page
     val mapKeysTitle get() = t("Map keys", "Gán phím")
     val slotToggleTitle get() = t("Mouse on/off", "Bật / tắt chuột")
-    val slotToggleDesc get() = t("Always captured, even while the mouse is off", "Luôn được bắt, kể cả khi chuột đang tắt")
     val slotLeftClickTitle get() = t("Left click", "Click trái")
-    val slotLeftClickDesc get() = t("Hold to drag", "Giữ để kéo thả")
     val slotRightClickTitle get() = t("Right click", "Click phải")
-    val slotRightClickDesc get() = t("Leave unset: the Back key still works normally", "Để trống: phím Back vẫn hoạt động bình thường")
     val slotMiddleClickTitle get() = t("Middle click", "Click giữa")
-    val slotMiddleClickDesc get() = t("Unset by default", "Mặc định để trống")
     val slotScrollUpTitle get() = t("Scroll up", "Cuộn lên")
-    val slotScrollUpDesc get() = t("Hold to scroll continuously", "Giữ để cuộn liên tục")
     val slotScrollDownTitle get() = t("Scroll down", "Cuộn xuống")
-    val slotScrollDownDesc get() = t("Hold to scroll continuously", "Giữ để cuộn liên tục")
     val slotScrollLeftTitle get() = t("Scroll left", "Cuộn trái")
-    val slotScrollLeftDesc get() = t("Horizontal scroll. Unset by default", "Cuộn ngang. Mặc định để trống")
     val slotScrollRightTitle get() = t("Scroll right", "Cuộn phải")
-    val slotScrollRightDesc get() = t("Horizontal scroll. Unset by default", "Cuộn ngang. Mặc định để trống")
-    val keysPageNote get() = t(
-        "Select an item, then press a key on the controller (Back cancels). Hold OK on an item to clear it. " +
-            "Arrows always move the cursor while the mouse is on.",
-        "Chọn một mục rồi bấm phím trên điều khiển (Back để huỷ). Giữ OK trên mục để xoá phím. " +
-            "Mũi tên luôn dùng để di chuyển khi chuột đang bật."
-    )
     val resetDefaultsBtn get() = t("Restore defaults", "Khôi phục mặc định")
     fun keyClearedToast(title: String) = t("$title: key cleared", "$title: đã xoá phím")
 
@@ -156,4 +122,70 @@ object Strings {
     val logTitle get() = t("Log", "Log")
     val logSavedPrefix get() = t("Log saved: ", "Đã ghi log: ")
     val logCopiedToast get() = t("Log copied", "Đã sao chép log")
+
+    // --- Diagnostic (extra checks)
+    val keyCaptureRowName get() = t("Key capture", "Bắt phím")
+    val keyCaptureViaA11y get() = t("Active via accessibility service", "Đang chạy qua dịch vụ trợ năng")
+    val keyCaptureViaGrab get() = t("Active via EVIOCGRAB helper", "Đang chạy qua EVIOCGRAB helper")
+    val keyCaptureInactive get() = t("Not active", "Chưa hoạt động")
+    val remoteRowName get() = t("Remote in use", "Điều khiển đang dùng")
+    val remoteNone get() = t("None yet. Map a key to choose it", "Chưa có. Hãy gán một phím để chọn")
+    val backgroundRowName get() = t("Background activity", "Chạy nền")
+    val backgroundAllowed get() = t("Unrestricted, battery optimization is off", "Không hạn chế, đã tắt tối ưu pin")
+    val backgroundRestricted get() = t(
+        "Limited by battery optimization. Select to allow (uses ADB)",
+        "Bị tối ưu pin hạn chế. Chọn để cho phép (dùng ADB)"
+    )
+    val backgroundAllowing get() = t("Allowing…", "Đang cho phép…")
+    val keepAliveRowName get() = t("Keep-alive service", "Dịch vụ giữ nền")
+    val keepAliveRunning get() = t("Running, the cursor stays smooth in other apps", "Đang chạy, con trỏ mượt khi dùng app khác")
+    val keepAliveStopped get() = t("Stopped. Starts with mouse mode", "Đã dừng. Chạy cùng chế độ chuột")
+    val secureRowName get() = t("Secure settings permission", "Quyền cài đặt bảo mật")
+    val secureGranted get() = t("Granted, accessibility repairs itself without ADB", "Đã cấp, trợ năng tự sửa không cần ADB")
+    val secureNotGranted get() = t("Not granted. Select to connect and grant it", "Chưa cấp. Chọn để kết nối và cấp")
+    val versionRowName get() = t("Version", "Phiên bản")
+    val deviceRowName get() = t("Device", "Thiết bị")
+    val protectedBuiltin get() = t(
+        "Power, Home, Back and Volume keys are always protected.",
+        "Phím Nguồn, Home, Back và Âm lượng luôn được bảo vệ."
+    )
+
+    // --- Setup / connection
+    val sectionConnection get() = t("Connection", "Kết nối")
+    val connectionRowName get() = t("Connection", "Kết nối")
+    val sectionAbout get() = t("About", "Giới thiệu")
+    val setupTitle get() = t("Set up", "Thiết lập")
+    val setupAutoTitle get() = t("Automatic", "Tự động")
+    val setupAutoDesc get() = t(
+        "Shizuku or local ADB. Just allow the permission request, everything else is automatic.",
+        "Shizuku hoặc ADB cục bộ. Chỉ cần cho phép yêu cầu quyền, phần còn lại tự động."
+    )
+    val setupManualTitle get() = t("Manual", "Thủ công")
+    val setupManualDesc get() = t("Choose the method and enter the connection details yourself.", "Tự chọn phương thức và nhập thông tin kết nối.")
+    val stepShizuku get() = t("Waiting for Shizuku permission…", "Đang chờ quyền Shizuku…")
+    val stepAdb get() = t("Connecting to local ADB. Allow the request on the screen.", "Đang kết nối ADB cục bộ. Hãy cho phép yêu cầu trên màn hình.")
+    val retryBtn get() = t("Try again", "Thử lại")
+    val pairingTitle get() = t("Wireless debugging pairing", "Ghép nối gỡ lỗi không dây")
+    val pairingDesc get() = t(
+        "Open Developer options > Wireless debugging > Pair device with pairing code, then enter the port and code shown there.",
+        "Mở Tùy chọn nhà phát triển > Gỡ lỗi không dây > Ghép nối bằng mã, rồi nhập cổng và mã hiển thị ở đó."
+    )
+    val pairingPort get() = t("Pairing port", "Cổng ghép nối")
+    val pairingCode get() = t("Pairing code", "Mã ghép nối")
+    val pairBtn get() = t("Pair", "Ghép nối")
+    val pairedToast get() = t("Paired", "Đã ghép nối")
+    val methodRowName get() = t("Method", "Phương thức")
+    val methodAdb get() = t("Local ADB", "ADB cục bộ")
+    val methodShizuku get() = "Shizuku"
+    val shizukuNotRunning get() = t("Shizuku is not running", "Shizuku chưa chạy")
+    val shizukuDenied get() = t("Shizuku permission was denied", "Quyền Shizuku bị từ chối")
+    val modeRowName get() = t("Connection type", "Kiểu kết nối")
+    val modeAuto get() = t("Automatic (TCP, then wireless debugging)", "Tự động (TCP, rồi gỡ lỗi không dây)")
+    val modeTcp get() = t("ADB over TCP", "ADB qua TCP")
+    val modeTls get() = t("Wireless debugging (TLS)", "Gỡ lỗi không dây (TLS)")
+    val removeBtn get() = t("Remove", "Xoá")
+    val keyUnreadableToast get() = t("Could not read this key", "Không đọc được phím này")
+    val logCopyBtn get() = t("Copy", "Sao chép")
+    val logSaveBtn get() = t("Save", "Lưu")
+    val logClearBtn get() = t("Clear", "Xoá")
 }

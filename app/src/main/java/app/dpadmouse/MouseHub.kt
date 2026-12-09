@@ -19,7 +19,9 @@ import app.dpadmouse.service.EvGrab
 import app.dpadmouse.service.KeepAliveService
 import app.dpadmouse.service.MouseAccessibilityService
 import app.dpadmouse.shell.AdbBackend
+import app.dpadmouse.shell.AdbSetupException
 import app.dpadmouse.shell.ShellBackend
+import app.dpadmouse.shell.ShizukuBackend
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutorService
@@ -59,6 +61,10 @@ object MouseHub {
     @Volatile var mouseModeOn = false
         private set
     @Volatile var lastError: String? = null
+        private set
+
+    /** The last connect attempt failed because wireless debugging is not paired with this app yet. */
+    @Volatile var needsPairing = false
         private set
     @Volatile var engine: CursorEngine? = null
         private set
@@ -137,7 +143,7 @@ object MouseHub {
         Strings.lang = prefs.language // toasts and the notification can appear before any Activity runs
         // If mouse mode was on the last time the app ran, connect and turn it back
         // on automatically instead of waiting for the user to tap it again.
-        if (prefs.wasMouseOn) {
+        if (prefs.wasMouseOn && prefs.setupDone) {
             enableAfterConnect = true
             connect()
         }
@@ -155,6 +161,7 @@ object MouseHub {
         if (state == State.CONNECTING) return
         state = State.CONNECTING
         lastError = null
+        needsPairing = false
         notifyChanged()
         io.execute {
             var created: ShellBackend? = null
@@ -181,6 +188,7 @@ object MouseHub {
                 // here or the socket + reader thread leak on every failed attempt.
                 runCatching { created?.close() }
                 lastError = t.message ?: t.javaClass.simpleName
+                needsPairing = (t as? AdbSetupException)?.needsPairing == true
                 teardown()
                 state = State.DISCONNECTED
                 toast(Strings.connectErrorToast(lastError.orEmpty()))
@@ -201,7 +209,12 @@ object MouseHub {
         }
     }
 
-    private fun createBackend(): ShellBackend = AdbBackend(appContext, prefs.host, prefs.port)
+    private fun createBackend(): ShellBackend =
+        if (prefs.method == Prefs.METHOD_SHIZUKU) ShizukuBackend(appContext)
+        else AdbBackend(appContext, prefs.host, prefs.port, prefs.adbMode)
+
+    /** Label of the shell in use while connected (for the connection summary). */
+    val backendLabel: String? get() = backend?.label
 
     private fun teardown() {
         mouseModeOn = false
@@ -460,6 +473,23 @@ object MouseHub {
             DLog.i("Battery allowlist: ${out.trim()}")
         } catch (t: Throwable) {
             DLog.w("Could not allow background: ${t.message}")
+        }
+    }
+
+    /** Whether battery optimization is off for this app (it may run in the background freely). */
+    fun backgroundAllowed(): Boolean =
+        (appContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+            .isIgnoringBatteryOptimizations(appContext.packageName)
+
+    /** Whether the app can flip its own accessibility service without an ADB session. */
+    fun secureSettingsGranted(): Boolean = canWriteSecure()
+
+    /** Puts the app on the battery allowlist over ADB (opens a temporary session if needed). */
+    fun allowBackgroundNow(callback: (Result<String>) -> Unit) {
+        val pkg = appContext.packageName
+        execOnce("cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow; echo OK") { r ->
+            callback(r)
+            notifyChanged()
         }
     }
 

@@ -17,3 +17,6 @@
     public static *** w(...);
     public static *** e(...);
 }
+
+# Instantiated by name inside the Shizuku user service process.
+-keep class app.dpadmouse.shell.ShellService { public <init>(); public <init>(android.content.Context); }
