@@ -234,8 +234,8 @@ class MainActivity : ComponentActivity() {
         val insets = WindowInsets.safeDrawing.asPaddingValues()
         val dir = LocalLayoutDirection.current
         val pad = PaddingValues(
-            start = maxOf(insets.calculateStartPadding(dir), dimens.marginH),
-            end = maxOf(insets.calculateEndPadding(dir), dimens.marginH),
+            start = maxOf(insets.calculateLeftPadding(dir), dimens.marginH),
+            end = maxOf(insets.calculateRightPadding(dir), dimens.marginH),
             top = maxOf(insets.calculateTopPadding(), dimens.marginV),
             bottom = maxOf(insets.calculateBottomPadding(), dimens.marginV)
         )
