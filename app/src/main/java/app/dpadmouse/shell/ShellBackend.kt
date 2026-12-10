@@ -3,7 +3,13 @@ package app.dpadmouse.shell
 import java.io.Closeable
 import java.io.IOException
 
-/** A channel for running commands with shell permission: local ADB (see AdbBackend). */
+/** Progress of [ShellBackend.connect], shown while connecting. */
+enum class ShellPhase { DETECTING, CONNECTING, ALLOW }
+
+/** The device wants this app paired first (wireless debugging); [port] is the TLS port that refused us. */
+class NeedsPairing(val port: Int) : IOException("Pairing required")
+
+/** A channel for running commands with shell permission: local ADB (adb-kt) or Shizuku. */
 interface ShellBackend : Closeable {
     val label: String
     val isConnected: Boolean
@@ -13,6 +19,9 @@ interface ShellBackend : Closeable {
 
     /** Called when the connection is lost unexpectedly. */
     var onDisconnected: (() -> Unit)?
+
+    /** Called while [connect] makes progress. */
+    var onPhase: ((ShellPhase) -> Unit)?
 
     @Throws(IOException::class)
     fun connect()
@@ -31,7 +40,7 @@ interface ShellBackend : Closeable {
 
     fun stopHid()
 
-    /** Writes [bytes] to [path] on the device (as the shell user). Not executable until chmod'ed. */
+    /** Writes [bytes] to [path] on the device (as the shell user), executable. */
     @Throws(IOException::class)
     fun push(path: String, bytes: ByteArray)
 

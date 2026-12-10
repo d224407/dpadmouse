@@ -91,13 +91,14 @@ fun SettingsGroupOf(items: List<@Composable (Corners) -> Unit>) {
 
 @Composable
 fun SectionTitle(text: String) {
+    val d = LocalDimens.current
     Text(
         text = text.uppercase(),
         color = MaterialTheme.colorScheme.primary,
-        fontSize = 16.sp,
+        fontSize = d.section,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.64.sp,
-        modifier = Modifier.padding(start = 8.dp, top = 28.dp, end = 8.dp, bottom = 10.dp)
+        modifier = Modifier.padding(start = 8.dp, top = d.sectionTop, end = 8.dp, bottom = 10.dp)
     )
 }
 
@@ -195,6 +196,7 @@ fun SettingRow(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
+    val d = LocalDimens.current
     val fg = if (active) cs.onPrimaryContainer else cs.onSurface
     val fgVariant = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant
     FocusCard(
@@ -209,14 +211,14 @@ fun SettingRow(
         onKey = onKey
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 28.dp, vertical = 18.dp),
+            Modifier.fillMaxWidth().heightIn(min = d.rowMin).padding(horizontal = d.rowH, vertical = d.rowV),
             verticalArrangement = Arrangement.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = fg, fontSize = 21.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = fg, fontSize = d.rowTitle, fontWeight = FontWeight.Medium)
                     if (!desc.isNullOrEmpty()) {
-                        Text(desc, color = fgVariant, fontSize = 16.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 3.dp))
+                        Text(desc, color = fgVariant, fontSize = d.rowDesc, lineHeight = d.rowDescLine, modifier = Modifier.padding(top = 3.dp))
                     }
                 }
                 if (trailing != null) {
@@ -236,10 +238,11 @@ fun SettingRow(
 @Composable
 fun ValueChip(text: String) {
     val cs = MaterialTheme.colorScheme
+    val d = LocalDimens.current
     Box(
-        Modifier.background(cs.secondaryContainer, RoundedCornerShape(18.dp)).padding(horizontal = 18.dp, vertical = 8.dp)
+        Modifier.background(cs.secondaryContainer, RoundedCornerShape(18.dp)).padding(horizontal = d.chipH, vertical = d.chipV)
     ) {
-        Text(text, color = cs.onSecondaryContainer, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = cs.onSecondaryContainer, fontSize = d.chip, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -251,6 +254,7 @@ fun ExpressiveButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false
 ) {
+    val d = LocalDimens.current
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
@@ -261,10 +265,10 @@ fun ExpressiveButton(
     var m = modifier
         .zIndex(if (focused) 1f else 0f)
         .graphicsLayer { scaleX = s; scaleY = s }
-        .heightIn(min = 56.dp)
+        .heightIn(min = d.buttonMin)
     if (focused) m = m.border(3.dp, MaterialTheme.colorScheme.onSurface, shape)
-    val padding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
-    val label: @Composable RowScope.() -> Unit = { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+    val padding = PaddingValues(horizontal = d.buttonH, vertical = 14.dp)
+    val label: @Composable RowScope.() -> Unit = { Text(text, fontSize = d.button, fontWeight = FontWeight.Medium) }
     if (primary) {
         Button(onClick = onClick, modifier = m, shape = shape, contentPadding = padding, interactionSource = source, content = label)
     } else {
@@ -369,6 +373,7 @@ fun ExpressiveSlider(value: Int, min: Int, max: Int, onChange: (Int) -> Unit, mo
 
 @Composable
 fun PageHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
+    val d = LocalDimens.current
     Row(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -377,10 +382,29 @@ fun PageHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope
         Text(
             title,
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 30.sp,
+            fontSize = d.pageTitle,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f).padding(start = 20.dp)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = trailing)
+    }
+}
+
+/** Round tick (done) or empty ring (still missing). */
+@Composable
+fun CheckMark(ok: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(32.dp)
+            .background(if (ok) cs.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
+            .border(2.dp, if (ok) cs.primary else cs.outline, RoundedCornerShape(16.dp))
+    ) {
+        if (ok) {
+            Icon(
+                painterResource(app.dpadmouse.R.drawable.ic_check), null, tint = cs.onPrimary,
+                modifier = Modifier.size(20.dp).align(Alignment.Center)
+            )
+        }
     }
 }

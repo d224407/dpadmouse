@@ -17,3 +17,9 @@
     public static *** w(...);
     public static *** e(...);
 }
+
+# Shizuku: newProcess is private and called through reflection (see ShizukuLink).
+-keepclassmembers class rikka.shizuku.Shizuku {
+    private static *** newProcess(...);
+}
+-keep class rikka.shizuku.ShizukuRemoteProcess { *; }

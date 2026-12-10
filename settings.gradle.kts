@@ -19,6 +19,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // adb-kt and its SPAKE2 dependency are published on JitPack only.
+        maven {
+            url = uri("https://jitpack.io")
+            content { includeGroupByRegex("com\\.github\\.rhythmcache.*") }
+        }
     }
 }
 

@@ -10,6 +10,21 @@ import android.view.KeyEvent
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("dpadmouse", Context.MODE_PRIVATE)
 
+    /** How shell access is obtained: [METHOD_ADB] or [METHOD_SHIZUKU]. */
+    var method: String
+        get() = sp.getString("method", METHOD_ADB) ?: METHOD_ADB
+        set(v) = sp.edit().putString("method", v).apply()
+
+    /** The first-run setup has been completed. */
+    var setupDone: Boolean
+        get() = sp.getBoolean("setup_done", false)
+        set(v) = sp.edit().putBoolean("setup_done", v).apply()
+
+    /** ADB: find the local endpoint automatically; off = use [host] / [port] / [adbTls]. */
+    var adbAuto: Boolean
+        get() = sp.getBoolean("adb_auto", true)
+        set(v) = sp.edit().putBoolean("adb_auto", v).apply()
+
     var host: String
         get() = sp.getString("host", "127.0.0.1") ?: "127.0.0.1"
         set(v) = sp.edit().putString("host", v).apply()
@@ -17,6 +32,16 @@ class Prefs(context: Context) {
     var port: Int
         get() = sp.getInt("port", 5555)
         set(v) = sp.edit().putInt("port", v).apply()
+
+    /** Manual ADB: wireless-debugging TLS instead of plain TCP. */
+    var adbTls: Boolean
+        get() = sp.getBoolean("adb_tls", false)
+        set(v) = sp.edit().putBoolean("adb_tls", v).apply()
+
+    /** Last ADB endpoint that worked ("tcp:5555" / "tls:41593"), tried first next time. */
+    var lastEndpoint: String
+        get() = sp.getString("last_endpoint", "") ?: ""
+        set(v) = sp.edit().putString("last_endpoint", v).apply()
 
     /** 1..100 */
     @Volatile
@@ -149,10 +174,13 @@ class Prefs(context: Context) {
         scrollRightKey = KeyEvent.KEYCODE_UNKNOWN
     }
 
-    private companion object {
-        const val DEF_TOGGLE = KeyEvent.KEYCODE_MENU
-        const val DEF_CLICK = KeyEvent.KEYCODE_DPAD_CENTER
-        const val DEF_SCROLL_UP = KeyEvent.KEYCODE_CHANNEL_UP
-        const val DEF_SCROLL_DOWN = KeyEvent.KEYCODE_CHANNEL_DOWN
+    companion object {
+        const val METHOD_ADB = "adb"
+        const val METHOD_SHIZUKU = "shizuku"
+
+        private const val DEF_TOGGLE = KeyEvent.KEYCODE_MENU
+        private const val DEF_CLICK = KeyEvent.KEYCODE_DPAD_CENTER
+        private const val DEF_SCROLL_UP = KeyEvent.KEYCODE_CHANNEL_UP
+        private const val DEF_SCROLL_DOWN = KeyEvent.KEYCODE_CHANNEL_DOWN
     }
 }

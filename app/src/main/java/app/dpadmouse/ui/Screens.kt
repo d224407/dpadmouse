@@ -13,10 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,21 +65,21 @@ import kotlinx.coroutines.launch
 
 // ====================================================================== main page
 
+class CheckUi(val ok: Boolean, val title: String, val desc: String)
+
 class MainState(
     val on: Boolean,
-    val connecting: Boolean,
     val masterDesc: String,
     val subtitle: String,
-    val statusDesc: String,
-    val host: String,
-    val port: String,
+    val checksTitle: String,
+    val checks: List<CheckUi>,
+    val connectionDesc: String,
     val sensitivity: Int,
     val sensDesc: String,
     val toggleDesc: String,
     val whitelistDesc: String,
     val grabOn: Boolean,
     val grabDesc: String,
-    val a11yDesc: String,
     val updateDesc: String?,
     val storageDesc: String?
 )
@@ -83,16 +88,13 @@ class MainActions(
     val onMaster: () -> Unit,
     val onLanguage: () -> Unit,
     val onUpdate: () -> Unit,
-    val onHost: () -> Unit,
-    val onPort: () -> Unit,
-    val onConnect: () -> Unit,
-    val onDisconnect: () -> Unit,
+    val onSetup: () -> Unit,
+    val onCheck: (Int) -> Unit,
     val onSensSet: (Int) -> Unit,
     val onSensStep: (Int) -> Unit,
     val onKeys: () -> Unit,
     val onWhitelist: () -> Unit,
     val onGrab: () -> Unit,
-    val onA11y: () -> Unit,
     val onOpenLog: () -> Unit,
     val onNudgeRight: () -> Unit,
     val onNudgeDown: () -> Unit,
@@ -102,7 +104,7 @@ class MainActions(
 )
 
 @Composable
-private fun SwitchTrailing(checked: Boolean) {
+fun SwitchTrailing(checked: Boolean) {
     // The row handles input; the switch only shows state.
     Switch(
         checked = checked,
@@ -114,104 +116,137 @@ private fun SwitchTrailing(checked: Boolean) {
 }
 
 @Composable
+fun Chevron() {
+    Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun HeaderBlock(st: MainState, act: MainActions) {
+    val cs = MaterialTheme.colorScheme
+    val d = LocalDimens.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(Strings.appTitle, color = cs.onSurface, fontSize = d.title, fontWeight = FontWeight.Bold)
+            Text(st.subtitle, color = cs.onSurfaceVariant, fontSize = d.subtitle, modifier = Modifier.padding(top = 2.dp))
+        }
+        ExpressiveButton(Strings.languageButtonLabel, act.onLanguage)
+    }
+}
+
+@Composable
+private fun LeftBlock(st: MainState, act: MainActions, masterFocus: FocusRequester) {
+    if (st.updateDesc != null) {
+        Column(Modifier.padding(top = 20.dp)) {
+            SettingsGroup({ c ->
+                SettingRow(Strings.updateTitle, c, desc = st.updateDesc, onClick = act.onUpdate,
+                    trailing = { ValueChip(Strings.updateBtn) })
+            })
+        }
+    }
+
+    SectionTitle(Strings.sectionVirtualMouse)
+    SettingsGroup({ c ->
+        SettingRow(Strings.mouseModeRow, c, desc = st.masterDesc, active = st.on, focusRequester = masterFocus,
+            onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
+    })
+
+    SectionTitle(st.checksTitle)
+    SettingsGroupOf(st.checks.mapIndexed<CheckUi, @Composable (Corners) -> Unit> { i, ch ->
+        { c ->
+            SettingRow(ch.title, c, desc = ch.desc, onClick = if (ch.ok) null else ({ act.onCheck(i) }),
+                trailing = { CheckMark(ch.ok) })
+        }
+    })
+}
+
+@Composable
+private fun RightBlock(st: MainState, act: MainActions, keysFocus: FocusRequester, setupFocus: FocusRequester, logFocus: FocusRequester) {
+    SectionTitle(Strings.sectionControl)
+    SettingsGroup(
+        { c ->
+            // Left/Right on the focused row adjust the value; holding the key speeds it up.
+            SettingRow(
+                Strings.sensitivityRowName, c, desc = st.sensDesc,
+                onKey = { ev ->
+                    val k = ev.nativeKeyEvent.keyCode
+                    if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (ev.type == KeyEventType.KeyDown) {
+                            val rc = ev.nativeKeyEvent.repeatCount
+                            val step = when {
+                                rc < 8 -> 1
+                                rc < 25 -> 3
+                                else -> 6
+                            }
+                            act.onSensStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
+                        }
+                        true
+                    } else false
+                },
+                below = { ExpressiveSlider(st.sensitivity, 1, 100, act.onSensSet) }
+            )
+        },
+        { c ->
+            SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
+                trailing = { Chevron() })
+        },
+        { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, onClick = act.onWhitelist) }
+    )
+
+    SectionTitle(Strings.sectionAdvanced)
+    SettingsGroup(
+        { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) }
+    )
+
+    SectionTitle(Strings.sectionGeneral)
+    SettingsGroup(
+        { c ->
+            SettingRow(Strings.connectionRowName, c, desc = st.connectionDesc, focusRequester = setupFocus, onClick = act.onSetup,
+                trailing = { Chevron() })
+        }
+    )
+
+    if (DebugTools.ENABLED) {
+        SectionTitle(Strings.sectionDebug)
+        SettingsGroup(
+            { c -> SettingRow(Strings.openLogRowName, c, desc = Strings.openLogRowDesc, focusRequester = logFocus, onClick = act.onOpenLog) },
+            { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
+            { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
+            { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
+            { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) },
+            { c -> SettingRow(Strings.storageRowName(DebugTools.DIR), c, desc = st.storageDesc, onClick = act.onStorage) }
+        )
+    }
+    Spacer(Modifier.height(32.dp))
+}
+
+/** One column on phones and tablets in portrait, two independently scrolling panes on wide screens. */
+@Composable
 fun MainScreen(
     st: MainState,
     act: MainActions,
-    scroll: ScrollState,
+    wide: Boolean,
+    scrollA: ScrollState,
+    scrollB: ScrollState,
     masterFocus: FocusRequester,
     keysFocus: FocusRequester,
+    setupFocus: FocusRequester,
     logFocus: FocusRequester
 ) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(Strings.appTitle, color = cs.onSurface, fontSize = 38.sp, fontWeight = FontWeight.Bold)
-                Text(st.subtitle, color = cs.onSurfaceVariant, fontSize = 17.sp, modifier = Modifier.padding(top = 2.dp))
+    if (wide) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scrollA).padding(horizontal = 8.dp)) {
+                HeaderBlock(st, act)
+                LeftBlock(st, act, masterFocus)
             }
-            ExpressiveButton(Strings.languageButtonLabel, act.onLanguage)
-        }
-
-        if (st.updateDesc != null) {
-            Column(Modifier.padding(top = 20.dp)) {
-                SettingsGroup({ c ->
-                    SettingRow(Strings.updateTitle, c, desc = st.updateDesc, onClick = act.onUpdate,
-                        trailing = { ValueChip(Strings.updateBtn) })
-                })
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scrollB).padding(horizontal = 8.dp)) {
+                RightBlock(st, act, keysFocus, setupFocus, logFocus)
             }
         }
-
-        SectionTitle(Strings.sectionVirtualMouse)
-        SettingsGroup({ c ->
-            SettingRow(Strings.mouseModeRow, c, desc = st.masterDesc, active = st.on, focusRequester = masterFocus,
-                onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
-        })
-
-        SectionTitle(Strings.sectionLocalAdb)
-        SettingsGroup(
-            { c ->
-                SettingRow(Strings.statusRowName, c, desc = st.statusDesc,
-                    trailing = if (st.connecting) {
-                        { LoadingIndicator(Modifier.size(44.dp)) }
-                    } else null)
-            },
-            { c -> SettingRow(Strings.addressRowName, c, desc = Strings.addressRowDesc, onClick = act.onHost, trailing = { ValueChip(st.host) }) },
-            { c -> SettingRow(Strings.portRowName, c, desc = Strings.portRowDesc, onClick = act.onPort, trailing = { ValueChip(st.port) }) }
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ExpressiveButton(Strings.connectBtn, act.onConnect, Modifier.weight(1f), primary = true)
-            ExpressiveButton(Strings.disconnectBtn, act.onDisconnect, Modifier.weight(1f))
-        }
-
-        SectionTitle(Strings.sectionControl)
-        SettingsGroup(
-            { c ->
-                // Left/Right on the focused row adjust the value; holding the key speeds it up.
-                SettingRow(
-                    Strings.sensitivityRowName, c, desc = st.sensDesc,
-                    onKey = { ev ->
-                        val k = ev.nativeKeyEvent.keyCode
-                        if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
-                            if (ev.type == KeyEventType.KeyDown) {
-                                val rc = ev.nativeKeyEvent.repeatCount
-                                val step = when {
-                                    rc < 8 -> 1
-                                    rc < 25 -> 3
-                                    else -> 6
-                                }
-                                act.onSensStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
-                            }
-                            true
-                        } else false
-                    },
-                    below = { ExpressiveSlider(st.sensitivity, 1, 100, act.onSensSet) }
-                )
-            },
-            { c ->
-                SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
-                    trailing = { Icon(painterResource(R.drawable.ic_chevron), null, tint = cs.onSurfaceVariant) })
-            },
-            { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, onClick = act.onWhitelist) }
-        )
-
-        SectionTitle(Strings.sectionDiagnostic)
-        SettingsGroup(
-            { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) },
-            { c -> SettingRow(Strings.a11yServiceRowName, c, desc = st.a11yDesc, onClick = act.onA11y) }
-        )
-
-        if (DebugTools.ENABLED) {
-            SectionTitle(Strings.sectionDebug)
-            SettingsGroup(
-                { c -> SettingRow(Strings.openLogRowName, c, desc = Strings.openLogRowDesc, focusRequester = logFocus, onClick = act.onOpenLog) },
-                { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
-                { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
-                { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
-                { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) },
-                { c -> SettingRow(Strings.storageRowName(DebugTools.DIR), c, desc = st.storageDesc, onClick = act.onStorage) }
-            )
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(scrollA).padding(horizontal = 8.dp)) {
+            HeaderBlock(st, act)
+            LeftBlock(st, act, masterFocus)
+            RightBlock(st, act, keysFocus, setupFocus, logFocus)
         }
     }
 }
@@ -230,7 +265,8 @@ fun KeysScreen(
     onClear: (Int) -> Unit,
     onReset: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.fillMaxHeight().widthIn(max = LocalDimens.current.contentMax)) {
         PageHeader(Strings.mapKeysTitle, onBack)
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)) {
             SettingsGroupOf(slots.mapIndexed<KeySlotUi, @Composable (Corners) -> Unit> { i, s ->
@@ -249,6 +285,7 @@ fun KeysScreen(
                 ExpressiveButton(Strings.resetDefaultsBtn, onReset, Modifier.weight(1f))
             }
         }
+    }
     }
 }
 

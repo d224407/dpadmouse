@@ -18,8 +18,15 @@ import app.dpadmouse.service.CursorEngine
 import app.dpadmouse.service.EvGrab
 import app.dpadmouse.service.KeepAliveService
 import app.dpadmouse.service.MouseAccessibilityService
-import app.dpadmouse.shell.AdbBackend
+import app.dpadmouse.shell.AdbDiscovery
+import app.dpadmouse.shell.AdbKtBackend
+import app.dpadmouse.shell.AdbLink
+import app.dpadmouse.shell.NeedsPairing
 import app.dpadmouse.shell.ShellBackend
+import app.dpadmouse.shell.ShellPhase
+import app.dpadmouse.shell.ShizukuBackend
+import app.dpadmouse.shell.ShizukuLink
+import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutorService
@@ -27,6 +34,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.withLock
 
 /** Shared state hub used by the Activity and the AccessibilityService. */
@@ -49,6 +57,10 @@ object MouseHub {
     /** Connection lifecycle + one-off shell commands. */
     private val io = idleExecutor("dpadmouse-io")
 
+    /** mDNS lookups never share a thread with a (possibly long) connect. */
+    private val lookupExec = idleExecutor("dpadmouse-lookup")
+    private var pairWatch: Closeable? = null
+
     /** Enabling the accessibility service can block for seconds; kept off [io] so it never delays connect/disconnect. */
     private val a11yExec = idleExecutor("dpadmouse-a11y")
 
@@ -63,6 +75,22 @@ object MouseHub {
     @Volatile var engine: CursorEngine? = null
         private set
     @Volatile var serviceConnected = false
+        private set
+
+    /** Progress while connecting (null when idle). */
+    @Volatile var phase: ShellPhase? = null
+        private set
+
+    /** The last ADB attempt was refused because this app is not paired yet. */
+    @Volatile var needsPairing = false
+        private set
+    @Volatile var pairing = false
+        private set
+
+    /** Pairing port found through mDNS while the device's pairing dialog is open (0 = none). */
+    @Volatile var pairPort = 0
+        private set
+    @Volatile var backendLabel = ""
         private set
 
     /** In the key-mapping dialog: the accessibility service must release every key so the dialog can receive it. */
@@ -137,9 +165,20 @@ object MouseHub {
         Strings.lang = prefs.language // toasts and the notification can appear before any Activity runs
         // If mouse mode was on the last time the app ran, connect and turn it back
         // on automatically instead of waiting for the user to tap it again.
+        ShizukuLink.init { onShizukuChanged() }
         if (prefs.wasMouseOn) {
             enableAfterConnect = true
-            connect()
+            // Shizuku delivers its binder a moment after the process starts: onShizukuChanged connects then.
+            if (prefs.method != Prefs.METHOD_SHIZUKU) connect(quiet = true)
+        }
+    }
+
+    private fun onShizukuChanged() {
+        notifyChanged()
+        if (prefs.method == Prefs.METHOD_SHIZUKU && enableAfterConnect && state == State.DISCONNECTED &&
+            ShizukuLink.state(appContext) == ShizukuLink.State.READY
+        ) {
+            connect(quiet = true)
         }
     }
 
@@ -151,10 +190,12 @@ object MouseHub {
 
     // ------------------------------------------------------------------ connection
 
-    fun connect() {
+    fun connect(quiet: Boolean = false) {
         if (state == State.CONNECTING) return
         state = State.CONNECTING
         lastError = null
+        needsPairing = false
+        phase = null
         notifyChanged()
         io.execute {
             var created: ShellBackend? = null
@@ -162,8 +203,10 @@ object MouseHub {
                 teardown()
                 val b = createBackend().also { created = it }
                 b.onDisconnected = { onBackendLost(Strings.lostConnectionToast(b.label)) }
+                b.onPhase = { phase = it; notifyChanged() }
                 DLog.i("Connecting via ${b.label}")
                 b.connect()
+                backendLabel = b.label
                 b.startHid()
                 b.writeHid(HidMouse.registerJson())
                 backend = b
@@ -180,15 +223,76 @@ object MouseHub {
                 // A half-open backend was never stored in `backend`, so teardown() can't see it: close it
                 // here or the socket + reader thread leak on every failed attempt.
                 runCatching { created?.close() }
-                lastError = t.message ?: t.javaClass.simpleName
+                if (t is NeedsPairing) needsPairing = true
+                lastError = if (t is NeedsPairing) Strings.pairingRequired else t.message ?: t.javaClass.simpleName
                 teardown()
                 state = State.DISCONNECTED
-                toast(Strings.connectErrorToast(lastError.orEmpty()))
+                if (!quiet) toast(Strings.connectErrorToast(lastError.orEmpty()))
             } finally {
+                phase = null
                 enableAfterConnect = false
             }
             notifyChanged()
         }
+    }
+
+    /** Pairs with the device's wireless-debugging pairing dialog, then connects. */
+    fun pair(code: String, port: Int) {
+        if (pairing) return
+        pairing = true
+        lastError = null
+        notifyChanged()
+        io.execute {
+            try {
+                runBlocking { AdbLink.pair(appContext, port, code) }
+                toast(Strings.pairedToast)
+                pairing = false
+                needsPairing = false
+                connect()
+            } catch (t: Throwable) {
+                DLog.w("Pairing failed: ${t.message}")
+                pairing = false
+                lastError = t.message ?: t.javaClass.simpleName
+                toast(Strings.pairFailedToast(lastError.orEmpty()))
+            }
+            notifyChanged()
+        }
+    }
+
+    /** Looks for the pairing port while the setup screen is open. */
+    fun watchPairing(on: Boolean) {
+        lookupExec.execute {
+            synchronized(this) {
+                if (on) {
+                    if (pairWatch == null) {
+                        pairWatch = AdbDiscovery.watchPairing(appContext) { port ->
+                            pairPort = port
+                            notifyChanged()
+                        }
+                    }
+                } else {
+                    pairWatch?.close()
+                    pairWatch = null
+                    pairPort = 0
+                }
+            }
+        }
+    }
+
+    /** Changes how shell access is obtained; an open session of the old method is dropped. */
+    fun switchMethod(method: String) {
+        if (prefs.method == method) return
+        prefs.method = method
+        prefs.wasMouseOn = false
+        if (state == State.CONNECTING) return
+        state = State.DISCONNECTED
+        lastError = null
+        needsPairing = false
+        io.execute {
+            teardown()
+            notifyChanged()
+        }
+        notifyChanged()
     }
 
     fun disconnect() {
@@ -201,7 +305,8 @@ object MouseHub {
         }
     }
 
-    private fun createBackend(): ShellBackend = AdbBackend(appContext, prefs.host, prefs.port)
+    private fun createBackend(): ShellBackend =
+        if (prefs.method == Prefs.METHOD_SHIZUKU) ShizukuBackend(appContext) else AdbKtBackend(appContext, prefs)
 
     private fun teardown() {
         mouseModeOn = false
@@ -432,7 +537,7 @@ object MouseHub {
 
     // ------------------------------------------------------------------ accessibility enabling
 
-    private fun canWriteSecure(): Boolean =
+    fun canWriteSecure(): Boolean =
         appContext.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     /** One-time grant over ADB: afterwards the app can flip its own service without any shell session. */
@@ -461,6 +566,11 @@ object MouseHub {
         } catch (t: Throwable) {
             DLog.w("Could not allow background: ${t.message}")
         }
+    }
+
+    fun backgroundAllowed(): Boolean {
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        return pm.isIgnoringBatteryOptimizations(appContext.packageName)
     }
 
     private val myComponent by lazy { ComponentName(appContext, MouseAccessibilityService::class.java) }

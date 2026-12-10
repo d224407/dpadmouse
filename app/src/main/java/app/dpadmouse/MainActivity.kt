@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.database.ContentObserver
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +12,8 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
@@ -18,13 +21,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import app.dpadmouse.service.ScanMap
+import app.dpadmouse.shell.ShellPhase
+import app.dpadmouse.shell.ShizukuLink
+import app.dpadmouse.ui.CheckUi
+import app.dpadmouse.ui.Dimens
 import app.dpadmouse.ui.DpadTheme
+import app.dpadmouse.ui.LocalDimens
+import app.dpadmouse.ui.SetupActions
+import app.dpadmouse.ui.SetupScreen
+import app.dpadmouse.ui.SetupState
+import app.dpadmouse.ui.SetupStep
 import app.dpadmouse.ui.InputDialog
 import app.dpadmouse.ui.KeySlotUi
 import app.dpadmouse.ui.KeysScreen
@@ -63,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
     private val prefs get() = MouseHub.prefs
 
-    private enum class Page { MAIN, KEYS, LOG }
+    private enum class Page { MAIN, SETUP, KEYS, LOG }
 
     private class Slot(val title: String, val desc: String, val prop: KMutableProperty0<Int>)
 
@@ -78,11 +97,16 @@ class MainActivity : ComponentActivity() {
     /** Bumped whenever MouseHub/Prefs change; composables read it to refresh. */
     private var rev by mutableIntStateOf(0)
     private var page by mutableStateOf(Page.MAIN)
+    private var setupStep by mutableStateOf(SetupStep.CHOOSE)
+    private var pairCode by mutableStateOf("")
+    private var pairPortManual by mutableIntStateOf(0)
     private var dialog by mutableStateOf<Dlg?>(null)
     private var logFilter by mutableStateOf<Char?>(null)
 
     private val masterFocus = FocusRequester()
     private val keysFocus = FocusRequester()
+    private val setupFocus = FocusRequester()
+    private val setupFirstFocus = FocusRequester()
     private val logFocus = FocusRequester()
     private val keysFirstFocus = FocusRequester()
     private val logPaneFocus = FocusRequester()
@@ -115,6 +139,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Strings.lang = prefs.language
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
+        if (!prefs.setupDone) page = Page.SETUP
         setContent { DpadTheme { Root() } }
         if (DebugTools.ENABLED) DebugTools.requestStorageAccess(this)
     }
@@ -127,6 +156,7 @@ class MainActivity : ComponentActivity() {
         )
         if (DebugTools.ENABLED) DLog.listener = { runOnUiThread { render() } }
         render()
+        if (prefs.setupDone && MouseHub.state == MouseHub.State.DISCONNECTED) MouseHub.connect(quiet = true)
         Updater.check(prefs) { if (!isFinishing && !isDestroyed) render() }
     }
 
@@ -145,84 +175,134 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Root() {
+        val cfg = LocalConfiguration.current
+        val dimens = Dimens.of(cfg)
+        val wide = cfg.screenWidthDp >= Dimens.WIDE_DP
         val state = mainState()
-        val mainScroll = rememberScrollState()
+        val setup = setupState()
+        val mainScrollA = rememberScrollState()
+        val mainScrollB = rememberScrollState()
+        val setupScroll = rememberScrollState()
         val keysScroll = rememberScrollState()
         val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        val connected = MouseHub.state == MouseHub.State.CONNECTED
+        val shizuku = if (page == Page.SETUP && setupStep == SetupStep.SHIZUKU) ShizukuLink.state(this) else null
+        val firstRun = !prefs.setupDone
 
-        BackHandler(enabled = page != Page.MAIN) { showPage(Page.MAIN) }
+        BackHandler(enabled = page != Page.MAIN && !(page == Page.SETUP && setupStep == SetupStep.CHOOSE && firstRun)) {
+            if (page == Page.SETUP) setupBack() else showPage(Page.MAIN)
+        }
 
-        LaunchedEffect(page) {
+        LaunchedEffect(page, setupStep) {
             withFrameNanos { }
             withFrameNanos { }
             val target = when (page) {
                 Page.MAIN -> returnFocus ?: masterFocus
+                Page.SETUP -> setupFirstFocus
                 Page.KEYS -> keysFirstFocus
                 Page.LOG -> logPaneFocus
             }
             runCatching { target.requestFocus() }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            // Overscan-safe margins (Android TV guideline: 48dp sides, 27dp top/bottom).
-            AnimatedContent(
-                targetState = page,
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 27.dp),
-                transitionSpec = {
-                    (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
-                        fadeOut(animationSpec = fade)
-                },
-                label = "page"
-            ) { p ->
-                when (p) {
-                    Page.MAIN -> MainScreen(state, actions, mainScroll, masterFocus, keysFocus, logFocus)
-                    Page.KEYS -> KeysScreen(
-                        slots = slots.map { KeySlotUi(it.title, it.desc, keyName(it.prop.get())) },
-                        scroll = keysScroll,
-                        firstFocus = keysFirstFocus,
-                        onBack = { showPage(Page.MAIN) },
-                        onLearn = { dialog = Dlg.Learn(slots[it]) },
-                        onClear = { i ->
-                            val s = slots[i]
-                            s.prop.set(KeyEvent.KEYCODE_UNKNOWN)
-                            MouseHub.refreshGrabKeys() // the helper must stop blocking the cleared key at once
-                            render()
-                            toast(Strings.keyClearedToast(s.title))
-                        },
-                        onReset = {
-                            prefs.resetKeys()
-                            MouseHub.refreshGrabKeys()
-                            render()
-                        }
-                    )
-                    Page.LOG -> LogScreen(
-                        lines = DLog.snapshot(logFilter).map { LogLine(it.level, it.text) },
-                        filter = logFilter,
-                        paneFocus = logPaneFocus,
-                        onBack = { showPage(Page.MAIN) },
-                        onSave = {
-                            DebugTools.saveLog(this@MainActivity, DLog.dumpAll()) { msg ->
-                                toast(if (msg.startsWith("Error")) msg else Strings.logSavedPrefix + msg)
-                            }
-                        },
-                        onCopy = {
-                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("DpadMouse log", DLog.dumpAll()))
-                            toast(Strings.logCopiedToast)
-                        },
-                        onClear = { DLog.clear() },
-                        onFilter = { logFilter = it }
-                    )
-                }
+        // The pairing port only exists while the device's pairing dialog is open.
+        val watchPairing = page == Page.SETUP && setupStep == SetupStep.ADB
+        DisposableEffect(watchPairing) {
+            if (watchPairing) MouseHub.watchPairing(true)
+            onDispose { if (watchPairing) MouseHub.watchPairing(false) }
+        }
+
+        // Shizuku: ask for permission and connect as soon as it is possible, no taps needed.
+        LaunchedEffect(shizuku) {
+            when (shizuku) {
+                ShizukuLink.State.READY -> if (MouseHub.state == MouseHub.State.DISCONNECTED) MouseHub.connect()
+                ShizukuLink.State.NEEDS_PERMISSION -> ShizukuLink.requestPermission()
+                else -> Unit
             }
         }
 
-        Dialogs()
+        // A working connection ends the setup.
+        LaunchedEffect(page, setupStep, connected) {
+            if (page == Page.SETUP && setupStep != SetupStep.CHOOSE && connected) {
+                prefs.setupDone = true
+                setupStep = SetupStep.CHOOSE
+                showPage(Page.MAIN)
+            }
+        }
+
+        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val dir = LocalLayoutDirection.current
+        val pad = PaddingValues(
+            start = maxOf(insets.calculateStartPadding(dir), dimens.marginH),
+            end = maxOf(insets.calculateEndPadding(dir), dimens.marginH),
+            top = maxOf(insets.calculateTopPadding(), dimens.marginV),
+            bottom = maxOf(insets.calculateBottomPadding(), dimens.marginV)
+        )
+
+        CompositionLocalProvider(LocalDimens provides dimens) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                AnimatedContent(
+                    targetState = page,
+                    modifier = Modifier.padding(pad),
+                    transitionSpec = {
+                        (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
+                            fadeOut(animationSpec = fade)
+                    },
+                    label = "page"
+                ) { p ->
+                    when (p) {
+                        Page.MAIN -> MainScreen(
+                            state, actions, wide, mainScrollA, mainScrollB, masterFocus, keysFocus, setupFocus, logFocus
+                        )
+                        Page.SETUP -> SetupScreen(setup, setupActions, setupScroll, setupFirstFocus)
+                        Page.KEYS -> KeysScreen(
+                            slots = slots.map { KeySlotUi(it.title, it.desc, keyName(it.prop.get())) },
+                            scroll = keysScroll,
+                            firstFocus = keysFirstFocus,
+                            onBack = { showPage(Page.MAIN) },
+                            onLearn = { dialog = Dlg.Learn(slots[it]) },
+                            onClear = { i ->
+                                val s = slots[i]
+                                s.prop.set(KeyEvent.KEYCODE_UNKNOWN)
+                                MouseHub.refreshGrabKeys() // the helper must stop blocking the cleared key at once
+                                render()
+                                toast(Strings.keyClearedToast(s.title))
+                            },
+                            onReset = {
+                                prefs.resetKeys()
+                                MouseHub.refreshGrabKeys()
+                                render()
+                            }
+                        )
+                        Page.LOG -> LogScreen(
+                            lines = DLog.snapshot(logFilter).map { LogLine(it.level, it.text) },
+                            filter = logFilter,
+                            paneFocus = logPaneFocus,
+                            onBack = { showPage(Page.MAIN) },
+                            onSave = {
+                                DebugTools.saveLog(this@MainActivity, DLog.dumpAll()) { msg ->
+                                    toast(if (msg.startsWith("Error")) msg else Strings.logSavedPrefix + msg)
+                                }
+                            },
+                            onCopy = {
+                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("DpadMouse log", DLog.dumpAll()))
+                                toast(Strings.logCopiedToast)
+                            },
+                            onClear = { DLog.clear() },
+                            onFilter = { logFilter = it }
+                        )
+                    }
+                }
+            }
+
+            Dialogs()
+        }
     }
 
     @Composable
@@ -321,25 +401,23 @@ class MainActivity : ComponentActivity() {
         rev // subscribe: recompose when MouseHub/Prefs change
         val st = MouseHub.state
         val on = MouseHub.mouseModeOn
-        val shell = when (st) {
-            MouseHub.State.DISCONNECTED -> Strings.statusDisconnected
-            MouseHub.State.CONNECTING -> Strings.statusConnecting
-            MouseHub.State.CONNECTED -> Strings.statusConnected
-        }
+        val checks = Readiness.evaluate(keyName(prefs.toggleKey))
         val rel = Updater.pending(prefs)
         return MainState(
             on = on,
-            connecting = st == MouseHub.State.CONNECTING,
             masterDesc = when {
                 on -> Strings.masterDescOn
-                st == MouseHub.State.CONNECTED -> Strings.masterDescConnectedOff
                 st == MouseHub.State.CONNECTING -> Strings.masterDescConnecting
                 else -> Strings.masterDescDefault
             },
             subtitle = if (on) Strings.subtitleOn else Strings.subtitleOff,
-            statusDesc = shell + (MouseHub.lastError?.let { Strings.errorSuffix(it) } ?: ""),
-            host = prefs.host,
-            port = prefs.port.toString(),
+            checksTitle = Strings.sectionReady(checks.count { it.ok }, checks.size),
+            checks = checks.map { CheckUi(it.ok, it.title, it.desc) },
+            connectionDesc = when {
+                prefs.method == Prefs.METHOD_SHIZUKU -> Strings.connectionShizuku
+                prefs.adbAuto -> Strings.connectionAdbAuto
+                else -> Strings.connectionAdbManual(prefs.host, prefs.port, prefs.adbTls)
+            },
             sensitivity = prefs.sensitivity,
             sensDesc = Strings.sensitivityDesc(prefs.sensitivity),
             toggleDesc = Strings.toggleDesc(keyName(prefs.toggleKey)),
@@ -350,17 +428,62 @@ class MainActivity : ComponentActivity() {
                 MouseHub.grab != null -> Strings.grabRunning
                 else -> Strings.grabNotRunning
             },
-            a11yDesc = when {
-                prefs.grabOnly -> Strings.a11yNotUsed
-                MouseHub.serviceActive() -> Strings.a11yRunning
-                else -> Strings.a11yNotEnabled
-            },
             updateDesc = rel?.let { Strings.updateMessage(it.version) },
             storageDesc = if (DebugTools.ENABLED) {
                 if (DebugTools.hasStorageAccess(this)) Strings.storageGranted else Strings.storageNotGranted
             } else null
         )
     }
+
+    private fun setupState(): SetupState {
+        rev
+        val st = MouseHub.state
+        val connecting = st == MouseHub.State.CONNECTING
+        val connected = st == MouseHub.State.CONNECTED
+        val shizuku = setupStep == SetupStep.SHIZUKU
+        val sh = if (shizuku) ShizukuLink.state(this) else null
+        val status = when {
+            connected -> Strings.adbConnected
+            shizuku && sh != ShizukuLink.State.READY -> when (sh) {
+                ShizukuLink.State.MISSING -> Strings.shizukuMissing
+                ShizukuLink.State.STOPPED -> Strings.shizukuStopped
+                ShizukuLink.State.DENIED -> Strings.shizukuDenied
+                else -> Strings.shizukuAsk
+            }
+            connecting -> when (MouseHub.phase) {
+                ShellPhase.DETECTING -> Strings.adbDetecting
+                ShellPhase.ALLOW -> Strings.adbAllow
+                else -> Strings.statusConnecting
+            }
+            MouseHub.pairing -> Strings.pairingBusy
+            MouseHub.needsPairing -> Strings.pairingRequired
+            else -> MouseHub.lastError ?: Strings.statusDisconnected
+        }
+        val port = effectivePairPort()
+        return SetupState(
+            step = setupStep,
+            method = prefs.method,
+            status = status,
+            busy = connecting || MouseHub.pairing || sh == ShizukuLink.State.NEEDS_PERMISSION,
+            connected = connected,
+            showPairing = MouseHub.needsPairing || MouseHub.pairPort > 0 || !prefs.adbAuto,
+            pairCode = pairCode,
+            pairPort = if (port > 0) port.toString() else "",
+            pairPortAuto = pairPortManual == 0,
+            pairing = MouseHub.pairing,
+            auto = prefs.adbAuto,
+            host = prefs.host,
+            port = prefs.port.toString(),
+            tls = prefs.adbTls,
+            shizukuAction = when (sh) {
+                ShizukuLink.State.STOPPED, ShizukuLink.State.DENIED -> Strings.openShizuku
+                ShizukuLink.State.NEEDS_PERMISSION -> Strings.grantPermission
+                else -> null
+            }
+        )
+    }
+
+    private fun effectivePairPort(): Int = if (pairPortManual > 0) pairPortManual else MouseHub.pairPort
 
     private val actions by lazy {
         MainActions(
@@ -372,6 +495,52 @@ class MainActivity : ComponentActivity() {
                     Updater.install(this, rel) { toast(Strings.updateFailed(it)) }
                 }
             },
+            onSetup = {
+                setupStep = SetupStep.CHOOSE
+                openPage(Page.SETUP, setupFocus)
+            },
+            onCheck = ::fixCheck,
+            onSensSet = { prefs.sensitivity = it; render() },
+            onSensStep = { prefs.sensitivity = prefs.sensitivity + it; render() },
+            onKeys = { openPage(Page.KEYS, keysFocus) },
+            onWhitelist = { dialog = Dlg.Whitelist },
+            onGrab = { MouseHub.setGrabOnly(!prefs.grabOnly) },
+            onOpenLog = { openPage(Page.LOG, logFocus) },
+            onNudgeRight = { MouseHub.engine?.nudge(120, 0) ?: toast(Strings.notConnectedToast) },
+            onNudgeDown = { MouseHub.engine?.nudge(0, 120) ?: toast(Strings.notConnectedToast) },
+            onTestClick = { MouseHub.engine?.click() ?: toast(Strings.notConnectedToast) },
+            onDiagnose = ::diagnose,
+            onStorage = { DebugTools.requestStorageAccess(this) }
+        )
+    }
+
+    private val setupActions by lazy {
+        SetupActions(
+            onBack = ::setupBack,
+            onPickAdb = {
+                MouseHub.switchMethod(Prefs.METHOD_ADB)
+                setupStep = SetupStep.ADB
+                MouseHub.connect()
+            },
+            onPickShizuku = {
+                MouseHub.switchMethod(Prefs.METHOD_SHIZUKU)
+                setupStep = SetupStep.SHIZUKU
+            },
+            onRetry = ::retrySetup,
+            onPairCode = {
+                dialog = Dlg.Input(Strings.pairCodeRow, pairCode, numeric = true) { v ->
+                    pairCode = v.filter { it.isDigit() }.take(6)
+                    if (pairCode.length == 6 && effectivePairPort() > 0) pairNow()
+                }
+            },
+            onPairPort = {
+                dialog = Dlg.Input(Strings.pairPortRow, effectivePairPort().takeIf { it > 0 }?.toString().orEmpty(), numeric = true) { v ->
+                    pairPortManual = v.toIntOrNull()?.takeIf { it in 1..65535 } ?: 0
+                    render()
+                }
+            },
+            onPair = ::pairNow,
+            onAuto = { prefs.adbAuto = !prefs.adbAuto; render() },
             onHost = {
                 dialog = Dlg.Input(Strings.addressRowName, prefs.host, numeric = false) { v ->
                     prefs.host = v.ifEmpty { "127.0.0.1" }
@@ -389,20 +558,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             },
-            onConnect = { MouseHub.connect() },
-            onDisconnect = { MouseHub.disconnect() },
-            onSensSet = { prefs.sensitivity = it; render() },
-            onSensStep = { prefs.sensitivity = prefs.sensitivity + it; render() },
-            onKeys = { openPage(Page.KEYS, keysFocus) },
-            onWhitelist = { dialog = Dlg.Whitelist },
-            onGrab = { MouseHub.setGrabOnly(!prefs.grabOnly) },
-            onA11y = ::retryAccessibility,
-            onOpenLog = { openPage(Page.LOG, logFocus) },
-            onNudgeRight = { MouseHub.engine?.nudge(120, 0) ?: toast(Strings.notConnectedToast) },
-            onNudgeDown = { MouseHub.engine?.nudge(0, 120) ?: toast(Strings.notConnectedToast) },
-            onTestClick = { MouseHub.engine?.click() ?: toast(Strings.notConnectedToast) },
-            onDiagnose = ::diagnose,
-            onStorage = { DebugTools.requestStorageAccess(this) }
+            onProtocol = { prefs.adbTls = !prefs.adbTls; render() },
+            onShizukuAction = {
+                when (ShizukuLink.state(this)) {
+                    ShizukuLink.State.NEEDS_PERMISSION -> ShizukuLink.requestPermission()
+                    else -> ShizukuLink.openManager(this)
+                }
+            }
         )
     }
 
@@ -415,6 +577,58 @@ class MainActivity : ComponentActivity() {
     private fun openPage(p: Page, from: FocusRequester) {
         returnFocus = from
         showPage(p)
+    }
+
+    private fun setupBack() {
+        when {
+            setupStep != SetupStep.CHOOSE -> setupStep = SetupStep.CHOOSE
+            prefs.setupDone -> showPage(Page.MAIN)
+            else -> finish()
+        }
+    }
+
+    private fun retrySetup() {
+        if (setupStep == SetupStep.SHIZUKU) {
+            if (ShizukuLink.state(this) == ShizukuLink.State.READY) MouseHub.connect()
+        } else {
+            MouseHub.connect()
+        }
+    }
+
+    private fun pairNow() {
+        val port = effectivePairPort()
+        if (pairCode.length != 6 || port <= 0) {
+            toast(Strings.pairInputError)
+            return
+        }
+        MouseHub.pair(pairCode, port)
+    }
+
+    /** Tapping a check that is not ticked tries to fix it. */
+    private fun fixCheck(index: Int) {
+        val check = Readiness.evaluate(keyName(prefs.toggleKey)).getOrNull(index) ?: return
+        val connected = MouseHub.state == MouseHub.State.CONNECTED
+        when (check.id) {
+            CheckId.SHELL -> if (MouseHub.needsPairing || !prefs.setupDone) {
+                setupStep = SetupStep.CHOOSE
+                openPage(Page.SETUP, setupFocus)
+            } else {
+                MouseHub.connect()
+            }
+            CheckId.KEYS -> when {
+                prefs.grabOnly && prefs.grabDevices().isEmpty() -> openPage(Page.KEYS, keysFocus)
+                !connected -> MouseHub.connect()
+                prefs.grabOnly -> MouseHub.refreshGrabKeys()
+                else -> retryAccessibility()
+            }
+            CheckId.BACKGROUND -> if (connected) {
+                val pkg = packageName
+                MouseHub.execOnce("cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow") { render() }
+            } else {
+                MouseHub.connect()
+            }
+            CheckId.TOGGLE -> openPage(Page.KEYS, keysFocus)
+        }
     }
 
     private fun retryAccessibility() {

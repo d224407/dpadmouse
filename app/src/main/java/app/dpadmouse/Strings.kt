@@ -29,6 +29,67 @@ object Strings {
     val okBtn get() = t("OK", "OK")
     val cancelBtn get() = t("Cancel", "Huỷ")
 
+    // --- Home
+    val masterDescDefault get() = t("Turning on connects automatically", "Bật sẽ tự kết nối")
+    fun sectionReady(ok: Int, total: Int) = t("Ready check  $ok/$total", "Kiểm tra sẵn sàng  $ok/$total")
+    val sectionGeneral get() = t("General", "Chung")
+    val sectionAdvanced get() = t("Advanced", "Nâng cao")
+    val connectionRowName get() = t("Connection", "Kết nối")
+    val connectionAdbAuto get() = t("ADB, automatic", "ADB, tự động")
+    fun connectionAdbManual(host: String, port: Int, tls: Boolean) =
+        "ADB $host:$port (" + (if (tls) "TLS" else "TCP") + ")"
+    val connectionShizuku get() = "Shizuku"
+    val grabOff get() = t("Off: uses the accessibility service", "Tắt: dùng dịch vụ trợ năng")
+
+    // --- Ready check
+    val checkShell get() = t("Shell access", "Quyền shell")
+    fun checkShellOk(label: String) = t("Connected via $label", "Đã kết nối qua $label")
+    val checkKeys get() = t("Key capture", "Bắt phím")
+    val a11yReady get() = t("Ready, starts with mouse mode", "Sẵn sàng, chạy cùng chế độ chuột")
+    val a11yNeedsGrant get() = t("Connect once to allow auto-enable", "Kết nối một lần để cho phép tự bật")
+    val checkBackground get() = t("Run in background", "Chạy nền")
+    val backgroundOk get() = t("Allowed", "Đã cho phép")
+    val backgroundNo get() = t("Not allowed, select to fix", "Chưa cho phép, chọn để sửa")
+    val checkToggle get() = t("On/off key", "Phím bật/tắt")
+    val toggleNotSet get() = t("Not set, select to map", "Chưa gán, chọn để gán")
+
+    // --- Setup
+    val setupTitle get() = t("Setup", "Thiết lập")
+    val methodAdb get() = "ADB"
+    val methodAdbDesc get() = t("Auto detect, pairing code or manual", "Tự dò, nhập mã ghép đôi hoặc nhập tay")
+    val methodShizuku get() = "Shizuku"
+    val methodShizukuDesc get() = t("Only needs Shizuku permission", "Chỉ cần cấp quyền Shizuku")
+    val adbDetecting get() = t("Detecting local ADB…", "Đang dò ADB cục bộ…")
+    val adbAllow get() = t("Allow USB debugging on the screen", "Hãy cho phép gỡ lỗi USB trên màn hình")
+    val adbNotFound get() = t("Local ADB not found", "Không tìm thấy ADB cục bộ")
+    val adbConnected get() = t("Connected", "Đã kết nối")
+    val pairingRequired get() = t("Pairing required", "Cần ghép đôi")
+    val sectionPair get() = t("Pair with code", "Ghép đôi bằng mã")
+    val pairCodeRow get() = t("Pairing code", "Mã ghép đôi")
+    val pairCodeDesc get() = t("6 digits from Wireless debugging", "6 số trong Gỡ lỗi không dây")
+    val pairPortRow get() = t("Pairing port", "Cổng ghép đôi")
+    val pairPortAuto get() = t("Detected automatically", "Tự phát hiện")
+    val pairPortManual get() = t("Select to enter", "Chọn để nhập")
+    val pairBtn get() = t("Pair", "Ghép đôi")
+    val pairingBusy get() = t("Pairing…", "Đang ghép đôi…")
+    val pairInputError get() = t("Enter the 6-digit code and the port", "Nhập mã 6 số và cổng")
+    val pairedToast get() = t("Paired", "Đã ghép đôi")
+    fun pairFailedToast(msg: String) = t("Pairing failed: $msg", "Ghép đôi lỗi: $msg")
+    val sectionManual get() = t("Manual", "Thủ công")
+    val autoRowName get() = t("Auto detect", "Tự dò")
+    val autoRowDesc get() = t("Finds local ADB and asks for permission", "Tự tìm ADB cục bộ và xin quyền")
+    val protocolRowName get() = t("Protocol", "Giao thức")
+    val protocolRowDesc get() = t("TCP: adb tcpip. TLS: Wireless debugging", "TCP: adb tcpip. TLS: Gỡ lỗi không dây")
+    val addressRowDesc get() = t("Default 127.0.0.1", "Mặc định 127.0.0.1")
+    val portRowDesc get() = t("Default 5555", "Mặc định 5555")
+    val shizukuMissing get() = t("Shizuku is not installed", "Chưa cài Shizuku")
+    val shizukuStopped get() = t("Shizuku is not running", "Shizuku chưa chạy")
+    val shizukuAsk get() = t("Waiting for permission", "Đang chờ cấp quyền")
+    val shizukuDenied get() = t("Permission denied. Allow it in Shizuku", "Quyền bị từ chối. Hãy cho phép trong Shizuku")
+    val shizukuNotReady get() = t("Shizuku is not ready", "Shizuku chưa sẵn sàng")
+    val openShizuku get() = t("Open Shizuku", "Mở Shizuku")
+    val grantPermission get() = t("Grant permission", "Cấp quyền")
+
     // --- Virtual mouse section
     val sectionVirtualMouse get() = t("Virtual mouse", "Chuột ảo")
     val mouseModeRow get() = t("Mouse mode", "Chế độ chuột")
@@ -36,15 +97,10 @@ object Strings {
     val subtitleOff get() = t("Cursor moves with controller keys", "Con trỏ chuột bằng phím điều khiển")
 
     // --- Local ADB section
-    val sectionLocalAdb get() = t("Local ADB", "ADB cục bộ")
     val statusRowName get() = t("Status", "Trạng thái")
     val addressRowName get() = t("Address", "Địa chỉ")
-    val addressRowDesc get() = t("Select to edit. Default 127.0.0.1", "Chọn để sửa. Mặc định 127.0.0.1")
     val portRowName get() = t("Port", "Cổng")
-    val portRowDesc get() = t("Select to edit. Enable with: adb tcpip 5555", "Chọn để sửa. Bật bằng: adb tcpip 5555")
     val invalidPortToast get() = t("Port must be 1-65535", "Cổng phải từ 1-65535")
-    val connectBtn get() = t("Connect", "Kết nối")
-    val disconnectBtn get() = t("Disconnect", "Ngắt kết nối")
 
     // --- Control section
     val sectionControl get() = t("Control", "Điều khiển")
@@ -54,11 +110,7 @@ object Strings {
 
     // --- Accessibility section
     val mouseOnNotification get() = t("Mouse mode is on", "Chế độ chuột đang bật")
-    val sectionDiagnostic get() = t("Diagnostic", "Chẩn đoán")
-    val a11yNotUsed get() = t("Not used (EVIOCGRAB mode)", "Không dùng (chế độ EVIOCGRAB)")
     val grabRunning get() = t("Helper running", "Helper đang chạy")
-    val grabOff get() = t("Off", "Tắt")
-    val a11yServiceRowName get() = t("Accessibility service", "Dịch vụ trợ năng")
 
     // --- Debug section
     val sectionDebug get() = t("Debug", "Gỡ lỗi")
@@ -84,18 +136,10 @@ object Strings {
     fun a11yFailedToast(msg: String) = t("Accessibility: $msg", "Trợ năng: $msg")
     val notConnectedToast get() = t("Not connected", "Chưa kết nối")
     val masterDescOn get() = t("On: arrows move, OK clicks", "Đang bật: mũi tên di chuyển, OK để click")
-    val masterDescConnectedOff get() = t("Virtual mouse created, turning off", "Đã tạo chuột ảo, đang tắt")
     val masterDescConnecting get() = t("Connecting…", "Đang kết nối…")
-    val masterDescDefault get() = t("Turning on connects ADB automatically", "Bật sẽ tự kết nối ADB")
     val statusDisconnected get() = t("Not connected", "Chưa kết nối")
     val statusConnecting get() = t("Connecting…", "Đang kết nối…")
-    val statusConnected get() = t("Connected, virtual mouse active", "Đã kết nối, chuột ảo đang hoạt động")
-    fun errorSuffix(msg: String) = t("\nError: $msg", "\nLỗi: $msg")
     val a11yRunning get() = t("Running", "Đang chạy")
-    val a11yNotEnabled get() = t(
-        "Not running. Turned on automatically with mouse mode; select to retry now",
-        "Chưa chạy. Tự bật cùng chế độ chuột; chọn để thử lại ngay"
-    )
     val updateTitle get() = t("Update available", "Có bản cập nhật")
     fun updateMessage(v: String) = t("Version $v is ready to install", "Đã có phiên bản $v để cài đặt")
     val updateBtn get() = t("Update", "Cập nhật")
