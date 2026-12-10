@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -188,6 +189,7 @@ fun SettingRow(
     modifier: Modifier = Modifier,
     desc: String? = null,
     active: Boolean = false,
+    enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -205,13 +207,13 @@ fun SettingRow(
         focusedContainer = if (active) cs.primaryContainer else cs.surfaceContainerHighest,
         modifier = modifier.fillMaxWidth(),
         focusRequester = focusRequester,
-        focusable = onClick != null || onKey != null,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onKey = onKey
+        focusable = enabled && (onClick != null || onKey != null),
+        onClick = if (enabled) onClick else null,
+        onLongClick = if (enabled) onLongClick else null,
+        onKey = if (enabled) onKey else null
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = d.rowMin).padding(horizontal = d.rowH, vertical = d.rowV),
+            Modifier.alpha(if (enabled) 1f else 0.38f).fillMaxWidth().heightIn(min = d.rowMin).padding(horizontal = d.rowH, vertical = d.rowV),
             verticalArrangement = Arrangement.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

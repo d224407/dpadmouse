@@ -32,7 +32,6 @@ object Strings {
     // --- Home
     val masterDescDefault get() = t("Turning on connects automatically", "Bật sẽ tự kết nối")
     fun sectionReady(ok: Int, total: Int) = t("Ready check  $ok/$total", "Kiểm tra sẵn sàng  $ok/$total")
-    val sectionGeneral get() = t("General", "Chung")
     val sectionAdvanced get() = t("Advanced", "Nâng cao")
     val connectionRowName get() = t("Connection", "Kết nối")
     val connectionAdbAuto get() = t("ADB, automatic", "ADB, tự động")

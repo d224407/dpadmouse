@@ -177,11 +177,9 @@ class MainActivity : ComponentActivity() {
     private fun Root() {
         val cfg = LocalConfiguration.current
         val dimens = Dimens.of(cfg)
-        val wide = cfg.screenWidthDp >= Dimens.WIDE_DP
         val state = mainState()
         val setup = setupState()
-        val mainScrollA = rememberScrollState()
-        val mainScrollB = rememberScrollState()
+        val mainScroll = rememberScrollState()
         val setupScroll = rememberScrollState()
         val keysScroll = rememberScrollState()
         val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -257,7 +255,7 @@ class MainActivity : ComponentActivity() {
                 ) { p ->
                     when (p) {
                         Page.MAIN -> MainScreen(
-                            state, actions, wide, mainScrollA, mainScrollB, masterFocus, keysFocus, setupFocus, logFocus
+                            state, actions, mainScroll, masterFocus, keysFocus, setupFocus, logFocus
                         )
                         Page.SETUP -> SetupScreen(setup, setupActions, setupScroll, setupFirstFocus)
                         Page.KEYS -> KeysScreen(

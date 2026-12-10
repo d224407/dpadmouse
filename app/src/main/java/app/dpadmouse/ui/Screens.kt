@@ -133,120 +133,93 @@ private fun HeaderBlock(st: MainState, act: MainActions) {
     }
 }
 
-@Composable
-private fun LeftBlock(st: MainState, act: MainActions, masterFocus: FocusRequester) {
-    if (st.updateDesc != null) {
-        Column(Modifier.padding(top = 20.dp)) {
-            SettingsGroup({ c ->
-                SettingRow(Strings.updateTitle, c, desc = st.updateDesc, onClick = act.onUpdate,
-                    trailing = { ValueChip(Strings.updateBtn) })
-            })
-        }
-    }
-
-    SectionTitle(Strings.sectionVirtualMouse)
-    SettingsGroup({ c ->
-        SettingRow(Strings.mouseModeRow, c, desc = st.masterDesc, active = st.on, focusRequester = masterFocus,
-            onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
-    })
-
-    SectionTitle(st.checksTitle)
-    SettingsGroupOf(st.checks.mapIndexed<CheckUi, @Composable (Corners) -> Unit> { i, ch ->
-        { c ->
-            SettingRow(ch.title, c, desc = ch.desc, onClick = if (ch.ok) null else ({ act.onCheck(i) }),
-                trailing = { CheckMark(ch.ok) })
-        }
-    })
-}
-
-@Composable
-private fun RightBlock(st: MainState, act: MainActions, keysFocus: FocusRequester, setupFocus: FocusRequester, logFocus: FocusRequester) {
-    SectionTitle(Strings.sectionControl)
-    SettingsGroup(
-        { c ->
-            // Left/Right on the focused row adjust the value; holding the key speeds it up.
-            SettingRow(
-                Strings.sensitivityRowName, c, desc = st.sensDesc,
-                onKey = { ev ->
-                    val k = ev.nativeKeyEvent.keyCode
-                    if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
-                        if (ev.type == KeyEventType.KeyDown) {
-                            val rc = ev.nativeKeyEvent.repeatCount
-                            val step = when {
-                                rc < 8 -> 1
-                                rc < 25 -> 3
-                                else -> 6
-                            }
-                            act.onSensStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
-                        }
-                        true
-                    } else false
-                },
-                below = { ExpressiveSlider(st.sensitivity, 1, 100, act.onSensSet) }
-            )
-        },
-        { c ->
-            SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
-                trailing = { Chevron() })
-        },
-        { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, onClick = act.onWhitelist) }
-    )
-
-    SectionTitle(Strings.sectionAdvanced)
-    SettingsGroup(
-        { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) }
-    )
-
-    SectionTitle(Strings.sectionGeneral)
-    SettingsGroup(
-        { c ->
-            SettingRow(Strings.connectionRowName, c, desc = st.connectionDesc, focusRequester = setupFocus, onClick = act.onSetup,
-                trailing = { Chevron() })
-        }
-    )
-
-    if (DebugTools.ENABLED) {
-        SectionTitle(Strings.sectionDebug)
-        SettingsGroup(
-            { c -> SettingRow(Strings.openLogRowName, c, desc = Strings.openLogRowDesc, focusRequester = logFocus, onClick = act.onOpenLog) },
-            { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
-            { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
-            { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
-            { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) },
-            { c -> SettingRow(Strings.storageRowName(DebugTools.DIR), c, desc = st.storageDesc, onClick = act.onStorage) }
-        )
-    }
-    Spacer(Modifier.height(32.dp))
-}
-
-/** One column on phones and tablets in portrait, two independently scrolling panes on wide screens. */
+/** One column on every screen: mouse, key capture, then the ready check and connection. */
 @Composable
 fun MainScreen(
     st: MainState,
     act: MainActions,
-    wide: Boolean,
-    scrollA: ScrollState,
-    scrollB: ScrollState,
+    scroll: ScrollState,
     masterFocus: FocusRequester,
     keysFocus: FocusRequester,
     setupFocus: FocusRequester,
     logFocus: FocusRequester
 ) {
-    if (wide) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scrollA).padding(horizontal = 8.dp)) {
-                HeaderBlock(st, act)
-                LeftBlock(st, act, masterFocus)
-            }
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scrollB).padding(horizontal = 8.dp)) {
-                RightBlock(st, act, keysFocus, setupFocus, logFocus)
-            }
-        }
-    } else {
-        Column(Modifier.fillMaxSize().verticalScroll(scrollA).padding(horizontal = 8.dp)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxHeight().widthIn(max = LocalDimens.current.contentMax).verticalScroll(scroll).padding(horizontal = 8.dp)) {
             HeaderBlock(st, act)
-            LeftBlock(st, act, masterFocus)
-            RightBlock(st, act, keysFocus, setupFocus, logFocus)
+            if (st.updateDesc != null) {
+                Column(Modifier.padding(top = 20.dp)) {
+                    SettingsGroup({ c ->
+                        SettingRow(Strings.updateTitle, c, desc = st.updateDesc, onClick = act.onUpdate,
+                            trailing = { ValueChip(Strings.updateBtn) })
+                    })
+                }
+            }
+
+            SectionTitle(Strings.sectionVirtualMouse)
+            SettingsGroup(
+                { c ->
+                    SettingRow(Strings.mouseModeRow, c, desc = st.masterDesc, active = st.on, focusRequester = masterFocus,
+                        onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
+                },
+                { c ->
+                    // Left/Right on the focused row adjust the value; holding the key speeds it up.
+                    SettingRow(
+                        Strings.sensitivityRowName, c, desc = st.sensDesc,
+                        onKey = { ev ->
+                            val k = ev.nativeKeyEvent.keyCode
+                            if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
+                                if (ev.type == KeyEventType.KeyDown) {
+                                    val rc = ev.nativeKeyEvent.repeatCount
+                                    val step = when {
+                                        rc < 8 -> 1
+                                        rc < 25 -> 3
+                                        else -> 6
+                                    }
+                                    act.onSensStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
+                                }
+                                true
+                            } else false
+                        },
+                        below = { ExpressiveSlider(st.sensitivity, 1, 100, act.onSensSet) }
+                    )
+                },
+                { c ->
+                    SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
+                        trailing = { Chevron() })
+                }
+            )
+
+            SectionTitle(Strings.sectionAdvanced)
+            SettingsGroup(
+                { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) },
+                { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) }
+            )
+
+            SectionTitle(st.checksTitle)
+            val rows = st.checks.mapIndexed<CheckUi, @Composable (Corners) -> Unit> { i, ch ->
+                { c ->
+                    SettingRow(ch.title, c, desc = ch.desc, onClick = if (ch.ok) null else ({ act.onCheck(i) }),
+                        trailing = { CheckMark(ch.ok) })
+                }
+            } + { c ->
+                SettingRow(Strings.connectionRowName, c, desc = st.connectionDesc, focusRequester = setupFocus, onClick = act.onSetup,
+                    trailing = { Chevron() })
+            }
+            SettingsGroupOf(rows)
+
+            if (DebugTools.ENABLED) {
+                SectionTitle(Strings.sectionDebug)
+                SettingsGroup(
+                    { c -> SettingRow(Strings.openLogRowName, c, desc = Strings.openLogRowDesc, focusRequester = logFocus, onClick = act.onOpenLog) },
+                    { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
+                    { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
+                    { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
+                    { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) },
+                    { c -> SettingRow(Strings.storageRowName(DebugTools.DIR), c, desc = st.storageDesc, onClick = act.onStorage) }
+                )
+            }
+            Spacer(Modifier.height(32.dp))
         }
     }
 }

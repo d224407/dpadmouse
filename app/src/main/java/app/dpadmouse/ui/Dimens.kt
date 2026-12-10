@@ -39,13 +39,10 @@ class Dimens(
 
         fun of(cfg: Configuration): Dimens = when {
             (cfg.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION -> Large
-            cfg.screenWidthDp >= WIDE_DP -> Large
+            cfg.screenWidthDp >= 840 -> Large
             cfg.screenWidthDp >= 600 -> Medium
             else -> Compact
         }
-
-        /** From this width on the home screen uses two panes. */
-        const val WIDE_DP = 840
     }
 }
 
