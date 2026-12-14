@@ -84,7 +84,9 @@ object ScanMap {
                 listOf(
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
                     KeyEvent.KEYCODE_DPAD_RIGHT, prefs.clickKey, prefs.rightClickKey, prefs.middleClickKey, prefs.scrollUpKey,
-                    prefs.scrollDownKey, prefs.scrollLeftKey, prefs.scrollRightKey
+                    prefs.scrollDownKey, prefs.scrollLeftKey, prefs.scrollRightKey,
+                    prefs.backKey, prefs.homeKey, prefs.recentsKey, prefs.volumeUpKey, prefs.volumeDownKey,
+                    prefs.screenshotKey, prefs.dragLockKey
                 )
             )
             if (prefs.clickKey == KeyEvent.KEYCODE_DPAD_CENTER) {

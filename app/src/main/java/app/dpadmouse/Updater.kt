@@ -28,7 +28,7 @@ object Updater {
 
     /** Background check, at most every 6 hours; [onChange] runs on the main thread when the result is stored. */
     fun check(prefs: Prefs, onChange: () -> Unit) {
-        if (BuildConfig.DEBUG || BuildConfig.UPDATE_REPO.isEmpty()) return
+        if (!prefs.autoUpdate || BuildConfig.DEBUG || BuildConfig.UPDATE_REPO.isEmpty()) return
         val now = System.currentTimeMillis()
         if (now - prefs.lastUpdateCheck < CHECK_INTERVAL_MS) return
         Thread({

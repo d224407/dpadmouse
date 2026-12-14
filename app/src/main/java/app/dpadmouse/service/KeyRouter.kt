@@ -67,7 +67,28 @@ object KeyRouter {
             engine.setPan(if (down) 1 else 0)
             return true
         }
+        val system = systemKey(prefs, code)
+        if (system != 0) {
+            if (down && first) MouseHub.sendKey(system)
+            return true
+        }
+        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.dragLockKey) {
+            if (down && first) engine.toggleHold(HidMouse.BTN_LEFT)
+            return true
+        }
         return false
+    }
+
+    /** The Android key to send for a key mapped to a system action, 0 if none. */
+    private fun systemKey(p: Prefs, code: Int): Int = when {
+        code == KeyEvent.KEYCODE_UNKNOWN -> 0
+        code == p.backKey -> KeyEvent.KEYCODE_BACK
+        code == p.homeKey -> KeyEvent.KEYCODE_HOME
+        code == p.recentsKey -> KeyEvent.KEYCODE_APP_SWITCH
+        code == p.volumeUpKey -> KeyEvent.KEYCODE_VOLUME_UP
+        code == p.volumeDownKey -> KeyEvent.KEYCODE_VOLUME_DOWN
+        code == p.screenshotKey -> KeyEvent.KEYCODE_SYSRQ
+        else -> 0
     }
 
     private fun isClickKey(code: Int, clickKey: Int): Boolean {

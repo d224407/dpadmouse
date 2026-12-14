@@ -26,6 +26,7 @@ class CursorEngine(
     // Only accessed on the handler thread
     private var held = 0
     private var buttons = 0
+    private var locked = 0     // buttons held by the drag-lock key
     private var scrollDir = 0   // vertical: 1 = up, -1 = down
     private var panDir = 0      // horizontal: 1 = right, -1 = left
     private var scrollStart = 0L
@@ -61,6 +62,12 @@ class CursorEngine(
         report(buttons, 0, 0, 0)
     }
 
+    /** Holds [mask] until the next call (drag lock). */
+    fun toggleHold(mask: Int) = handler.post {
+        locked = locked xor mask
+        report(buttons, 0, 0, 0)
+    }
+
     /** dir: 1 = scroll up, -1 = scroll down, 0 = stop. */
     fun setScroll(dir: Int) = handler.post {
         val was = scrollDir
@@ -87,8 +94,9 @@ class CursorEngine(
         stopMotion()
         scrollDir = 0
         panDir = 0
-        if (buttons != 0) {
+        if (buttons != 0 || locked != 0) {
             buttons = 0
+            locked = 0
             report(0, 0, 0, 0)
         }
     }
@@ -211,7 +219,7 @@ class CursorEngine(
 
     private fun report(b: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
         if (failed) return
-        val line = HidMouse.reportLine(b, dx, dy, wheel, pan)
+        val line = HidMouse.reportLine(b or locked, dx, dy, wheel, pan)
         DLog.v("report $line")
         try {
             backend.writeHid(line)
