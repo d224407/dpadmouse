@@ -39,8 +39,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build evgrab helper (NDK)
-        run: sh tools/build-evgrab.sh
+      - name: Build native helpers (NDK)
+        run: sh tools/build-native.sh
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest

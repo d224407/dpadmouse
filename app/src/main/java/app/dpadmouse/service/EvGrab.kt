@@ -1,14 +1,13 @@
 package app.dpadmouse.service
 
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import app.dpadmouse.DLog
 import app.dpadmouse.MouseHub
+import app.dpadmouse.shell.HelperInstaller
 import app.dpadmouse.shell.ShellBackend
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -50,7 +49,7 @@ class EvGrab(
     fun start() {
         // Only the remote the user mapped keys on is ever grabbed.
         if (MouseHub.prefs.grabDevices().isEmpty()) throw NoRemote()
-        val remote = install()
+        val remote = HelperInstaller.install(context, shell, "evgrab")
         shell.startEvGrab("exec $remote") { onLine(it) }
         expect("READY")
         pushConfig()
@@ -116,24 +115,6 @@ class EvGrab(
             ?: throw IOException("evgrab did not respond ${extra.toString().trim()}".trim())
         if (line.startsWith("ERR")) throw IOException(line.removePrefix("ERR").trim())
         if (!line.startsWith(prefix)) throw IOException("evgrab: unexpected '$line'")
-    }
-
-    /** Copies the helper for this device's ABI to /data/local/tmp (once per build) and returns its path. */
-    private fun install(): String {
-        val have = context.assets.list("evgrab")?.toSet().orEmpty()
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in have }
-            ?: throw IOException("evgrab helper missing (run tools/build-evgrab.sh)")
-        val bytes = context.assets.open("evgrab/$abi").use { it.readBytes() }
-        val hash = MessageDigest.getInstance("MD5").digest(bytes).take(4).joinToString("") { "%02x".format(it) }
-        val remote = "/data/local/tmp/dpadmouse-evgrab-$hash"
-        if (!shell.exec("[ -x $remote ] && echo Y").contains("Y")) {
-            // Pushed over the ADB stream: app-private and shared storage are unreadable or blocked for the shell/app on some ROMs.
-            shell.exec("rm -f /data/local/tmp/dpadmouse-evgrab-*")
-            shell.push(remote, bytes)
-            val out = shell.exec("chmod 755 $remote && echo Y")
-            if (!out.contains("Y")) throw IOException("Helper install failed: ${out.trim()}")
-        }
-        return remote
     }
 
     private companion object {

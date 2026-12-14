@@ -11,3 +11,4 @@ keystore.properties
 .externalNativeBuild/
 captures/
 app/src/main/assets/evgrab/
+app/src/main/assets/uhid/

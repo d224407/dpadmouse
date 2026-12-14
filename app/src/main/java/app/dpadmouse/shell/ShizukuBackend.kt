@@ -16,6 +16,7 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
     @Volatile private var hid: Process? = null
     @Volatile private var hidAlive = false
     @Volatile private var hidStarted = false
+    @Volatile private var hidReady = false
     private val hidTail = StringBuffer()
     @Volatile private var grab: Process? = null
     @Volatile private var grabAlive = false
@@ -38,16 +39,19 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
         }
     }
 
-    override fun startHid() {
-        val p = ShizukuLink.newProcess("exec hid -")
+    override fun startHid(command: String) {
+        val p = ShizukuLink.newProcess(command)
         hid = p
         hidAlive = true
         hidStarted = false
+        hidReady = false
         hidTail.setLength(0)
         thread(name = "dpadmouse-shizuku-hid", isDaemon = true) {
             try {
                 p.inputStream.bufferedReader().forEachLine { line ->
-                    if (line.isNotBlank()) {
+                    if (line == "READY") {
+                        hidReady = true
+                    } else if (line.isNotBlank()) {
                         if (hidTail.length < 400) hidTail.append(line).append(' ')
                         onHidOutput?.invoke(line)
                     }
@@ -59,14 +63,15 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
                 if (hidStarted && !closing) onDisconnected?.invoke()
             }
         }
-        Thread.sleep(300) // if `hid` fails it exits almost immediately
-        if (!hidAlive) throw IOException("`hid` exited immediately: ${hidTail.toString().trim()}")
+        val deadline = System.currentTimeMillis() + HID_START_MS
+        while (!hidReady && hidAlive && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        if (!hidReady) throw IOException("uhid helper failed: ${hidTail.toString().trim()}".trim())
         hidStarted = true
     }
 
     override fun writeHid(data: String) {
         val p = hid
-        if (p == null || !hidAlive) throw IOException("hid is not running")
+        if (p == null || !hidAlive) throw IOException("uhid helper is not running")
         writeLine(p, data)
     }
 
@@ -158,5 +163,6 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
 
     private companion object {
         const val PUSH_TIMEOUT_MS = 15_000L
+        const val HID_START_MS = 4_000L
     }
 }

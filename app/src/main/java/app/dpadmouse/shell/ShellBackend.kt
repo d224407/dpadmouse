@@ -14,7 +14,7 @@ interface ShellBackend : Closeable {
     val label: String
     val isConnected: Boolean
 
-    /** stdout/stderr of the `hid` process (per line). */
+    /** stdout/stderr of the uhid helper (per line, READY excluded). */
     var onHidOutput: ((String) -> Unit)?
 
     /** Called when the connection is lost unexpectedly. */
@@ -30,11 +30,11 @@ interface ShellBackend : Closeable {
     @Throws(IOException::class)
     fun exec(command: String, timeoutMs: Long = 10_000): String
 
-    /** Runs `hid -` (long-lived); throws if the process exits immediately. */
+    /** Runs the uhid helper ([command]) and waits until it reports READY; throws if it fails. */
     @Throws(IOException::class)
-    fun startHid()
+    fun startHid(command: String)
 
-    /** Writes a JSON line to hid's stdin (appends '\n' automatically). */
+    /** Writes a report line to the helper's stdin (appends '\n' automatically). */
     @Throws(IOException::class)
     fun writeHid(data: String)
 

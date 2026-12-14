@@ -211,10 +211,10 @@ class CursorEngine(
 
     private fun report(b: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
         if (failed) return
-        val json = HidMouse.reportJson(b, dx, dy, wheel, pan)
-        DLog.v("report $json")
+        val line = HidMouse.reportLine(b, dx, dy, wheel, pan)
+        DLog.v("report $line")
         try {
-            backend.writeHid(json)
+            backend.writeHid(line)
         } catch (e: IOException) {
             failed = true
             held = 0

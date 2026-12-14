@@ -35,6 +35,7 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
     @Volatile private var hid: AdbInteractiveSession? = null
     @Volatile private var hidAlive = false
     @Volatile private var hidStarted = false
+    @Volatile private var hidReady = false
     private val hidTail = StringBuffer()
     @Volatile private var grab: AdbInteractiveSession? = null
     @Volatile private var grabAlive = false
@@ -121,24 +122,29 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
         return (r.stdoutText + r.stderrText).trimEnd()
     }
 
-    override fun startHid() {
+    override fun startHid(command: String) {
         val c = requireClient()
         hidTail.setLength(0)
         val session = try {
-            runBlocking { AdbInteractiveSession(c.open("shell,v2,raw:hid -")) }
+            runBlocking { AdbInteractiveSession(c.open("shell,v2,raw:$command")) }
         } catch (e: Exception) {
             throw IOException(e.message ?: e.javaClass.simpleName, e)
         }
         hid = session
         hidAlive = true
         hidStarted = false
+        hidReady = false
         scope.launch {
             try {
                 session.outputFlow.collect { bytes ->
                     String(bytes, Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
-                        DLog.w("hid: $line")
-                        if (hidTail.length < 400) hidTail.append(line).append(' ')
-                        onHidOutput?.invoke(line)
+                        if (line == "READY") {
+                            hidReady = true
+                        } else {
+                            DLog.w("uhid: $line")
+                            if (hidTail.length < 400) hidTail.append(line).append(' ')
+                            onHidOutput?.invoke(line)
+                        }
                     }
                 }
             } catch (_: Throwable) {
@@ -148,14 +154,15 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
                 if (hidStarted && !closing) onDisconnected?.invoke()
             }
         }
-        Thread.sleep(300) // if `hid` fails (missing binary, bad JSON...) it exits almost immediately
-        if (!hidAlive) throw IOException("`hid` exited immediately: ${hidTail.toString().trim()}")
+        val deadline = System.currentTimeMillis() + HID_START_MS
+        while (!hidReady && hidAlive && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        if (!hidReady) throw IOException("uhid helper failed: ${hidTail.toString().trim()}".trim())
         hidStarted = true
     }
 
     override fun writeHid(data: String) {
         val s = hid
-        if (s == null || !hidAlive) throw IOException("hid is not running")
+        if (s == null || !hidAlive) throw IOException("uhid helper is not running")
         writeLine(s, data)
     }
 
@@ -246,6 +253,7 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
         const val ALLOW_HINT_MS = 1_500L
         const val PLAIN_HANDSHAKE_MS = 45_000L
         const val TLS_HANDSHAKE_MS = 15_000L
+        const val HID_START_MS = 4_000L
         const val WRITE_TIMEOUT_MS = 5_000L
         const val PUSH_TIMEOUT_MS = 15_000L
         const val FILE_MODE_EXEC = 33261 // regular file, 0755

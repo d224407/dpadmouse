@@ -13,7 +13,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
-import app.dpadmouse.hid.HidMouse
 import app.dpadmouse.service.CursorEngine
 import app.dpadmouse.service.EvGrab
 import app.dpadmouse.service.KeepAliveService
@@ -21,6 +20,7 @@ import app.dpadmouse.service.MouseAccessibilityService
 import app.dpadmouse.shell.AdbDiscovery
 import app.dpadmouse.shell.AdbKtBackend
 import app.dpadmouse.shell.AdbLink
+import app.dpadmouse.shell.HelperInstaller
 import app.dpadmouse.shell.NeedsPairing
 import app.dpadmouse.shell.ShellBackend
 import app.dpadmouse.shell.ShellPhase
@@ -145,7 +145,7 @@ object MouseHub {
         enableAccessibilityService { r -> r.onFailure { DLog.w("Auto-recover failed: ${it.message}") } }
     }
 
-    // --- release shell resources (adb socket + the `hid` JVM on the device) when mouse mode stays OFF
+    // --- release shell resources (adb socket + the uhid helper on the device) when mouse mode stays OFF
     private val idleRunnable = Runnable {
         if (mouseModeOn || state != State.CONNECTED) return@Runnable
         io.execute {
@@ -207,13 +207,12 @@ object MouseHub {
                 DLog.i("Connecting via ${b.label}")
                 b.connect()
                 backendLabel = b.label
-                b.startHid()
-                b.writeHid(HidMouse.registerJson())
+                b.startHid("exec " + HelperInstaller.install(appContext, b, "uhid"))
                 backend = b
                 engine = CursorEngine(b, prefs) { t -> onBackendLost(Strings.writeErrorToast(t.message ?: t.javaClass.simpleName)) }
                 if (prefs.grabOnly) startGrab(b)
                 state = State.CONNECTED
-                DLog.i("Virtual HID mouse created. Toggle mouse mode with the mapped key.")
+                DLog.i("Virtual HID mouse created (uhid). Toggle mouse mode with the mapped key.")
                 if (DebugTools.ENABLED) DebugTools.onAdbConnected(appContext)
                 grantSecureSettings(b)
                 allowBackground(b)

@@ -2,31 +2,17 @@ package app.dpadmouse
 
 import app.dpadmouse.hid.HidMouse
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HidMouseTest {
     @Test
-    fun negativeDeltasBecomeUnsignedBytes() {
-        assertEquals(
-            "{\"id\":1,\"command\":\"report\",\"report\":[1,255,2,0,0]}",
-            HidMouse.reportJson(1, -1, 2, 0)
-        )
+    fun reportLineCarriesAllFields() {
+        assertEquals("M 1 -1 2 0 0", HidMouse.reportLine(1, -1, 2, 0))
+        assertEquals("M 0 0 0 1 -1", HidMouse.reportLine(0, 0, 0, 1, -1))
     }
 
     @Test
-    fun reportCarriesWheelAndPan() {
-        assertEquals(
-            "{\"id\":1,\"command\":\"report\",\"report\":[0,0,0,1,255]}",
-            HidMouse.reportJson(0, 0, 0, 1, -1)
-        )
-    }
-
-    @Test
-    fun registerCarriesDescriptor() {
-        val j = HidMouse.registerJson()
-        assertTrue(j.contains("\"command\":\"register\""))
-        assertTrue(j.contains("\"bus\":\"usb\""))
-        assertTrue(j.contains("\"descriptor\":[5,1,9,2,161,1"))
+    fun valuesAreClamped() {
+        assertEquals("M 7 127 -127 0 0", HidMouse.reportLine(15, 300, -300, 0))
     }
 }
