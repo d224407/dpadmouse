@@ -93,6 +93,7 @@ class EvGrab(
     private fun onLine(line: String) {
         when {
             line.startsWith("E ") -> {
+                if (!MouseHub.prefs.grabOnly) return // mode switched: the accessibility service owns the keys now
                 val p = line.split(' ')
                 val scan = p.getOrNull(1)?.toIntOrNull() ?: return
                 val value = p.getOrNull(2)?.toIntOrNull() ?: return

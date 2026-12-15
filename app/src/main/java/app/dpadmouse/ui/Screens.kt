@@ -80,6 +80,7 @@ class MainState(
     val whitelistDesc: String,
     val grabOn: Boolean,
     val grabDesc: String,
+    val autoUpdate: Boolean,
     val updateDesc: String?,
     val storageDesc: String?
 )
@@ -95,6 +96,7 @@ class MainActions(
     val onKeys: () -> Unit,
     val onWhitelist: () -> Unit,
     val onGrab: () -> Unit,
+    val onAutoUpdate: () -> Unit,
     val onOpenLog: () -> Unit,
     val onNudgeRight: () -> Unit,
     val onNudgeDown: () -> Unit,
@@ -193,7 +195,11 @@ fun MainScreen(
             SectionTitle(Strings.sectionAdvanced)
             SettingsGroup(
                 { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) },
-                { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) }
+                { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) },
+                { c ->
+                    SettingRow(Strings.autoUpdateRowName, c, desc = Strings.autoUpdateRowDesc, onClick = act.onAutoUpdate,
+                        trailing = { SwitchTrailing(st.autoUpdate) })
+                }
             )
 
             SectionTitle(st.checksTitle)

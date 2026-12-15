@@ -109,6 +109,10 @@ object MouseHub {
 
     @Volatile private var backend: ShellBackend? = null
     @Volatile private var enableAfterConnect = false
+    private var lastToggleAt = 0L
+
+    /** Runs system actions (Back, Home, volume...) one after another, off the key-handling thread. */
+    private val actionExec = idleExecutor("dpadmouse-action")
 
     // --- accessibility enabling (single in-flight run, extra callers just wait for its result)
     private val a11yWaiters = ArrayList<(Result<String>) -> Unit>()
@@ -191,11 +195,13 @@ object MouseHub {
     // ------------------------------------------------------------------ connection
 
     fun connect(quiet: Boolean = false) {
-        if (state == State.CONNECTING) return
-        state = State.CONNECTING
-        lastError = null
-        needsPairing = false
-        phase = null
+        synchronized(this) {
+            if (state == State.CONNECTING) return
+            state = State.CONNECTING
+            lastError = null
+            needsPairing = false
+            phase = null
+        }
         notifyChanged()
         io.execute {
             var created: ShellBackend? = null
@@ -341,7 +347,12 @@ object MouseHub {
 
     // ------------------------------------------------------------------ mouse mode
 
+    @Synchronized
     fun toggleFromService() {
+        // One physical press must act once, whichever capture path delivers it.
+        val now = SystemClock.uptimeMillis()
+        if (now - lastToggleAt < TOGGLE_DEBOUNCE_MS) return
+        lastToggleAt = now
         when (state) {
             State.CONNECTED -> setMouseMode(!mouseModeOn)
             State.CONNECTING -> toast(Strings.statusConnecting)
@@ -354,6 +365,7 @@ object MouseHub {
     }
 
     /** [retryGrab] = false right after connect(), which has just tried to start the EVIOCGRAB helper itself. */
+    @Synchronized
     fun setMouseMode(on: Boolean, retryGrab: Boolean = true) {
         if (on && state != State.CONNECTED) return
         if (mouseModeOn == on) {
@@ -443,6 +455,7 @@ object MouseHub {
     }
 
     /** Switches the key blocking method; reconnects if needed so the new method takes effect at once. */
+    @Synchronized
     fun setGrabOnly(on: Boolean) {
         if (prefs.grabOnly == on) return
         prefs.grabOnly = on
@@ -527,6 +540,14 @@ object MouseHub {
     }
 
     /** Like [execSync] but non-blocking; the callback runs on the main thread. */
+    /** Sends an Android key (Back, Home, volume...) to the system through the shell. */
+    fun sendKey(code: Int) {
+        actionExec.execute {
+            val b = backend ?: return@execute
+            runCatching { b.exec("input keyevent $code", 5_000) }.onFailure { DLog.w("keyevent $code: ${it.message}") }
+        }
+    }
+
     fun execOnce(command: String, callback: (Result<String>) -> Unit) {
         io.execute {
             val result = runCatching { execSync(command) }
@@ -687,6 +708,7 @@ object MouseHub {
     private const val A11Y_REBIND_GAP_MS = 400L
     private const val A11Y_BIND_TIMEOUT_MS = 3_000L
     private const val RECOVER_DELAY_MS = 1_000L
+    private const val TOGGLE_DEBOUNCE_MS = 300L
     private const val RECOVER_WINDOW_MS = 30_000L
     private const val RECOVER_MAX = 3
     private const val IDLE_DISCONNECT_MS = 5 * 60_000L

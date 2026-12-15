@@ -122,7 +122,14 @@ class MainActivity : ComponentActivity() {
             Slot(Strings.slotScrollUpTitle, Strings.slotScrollUpDesc, prefs::scrollUpKey),
             Slot(Strings.slotScrollDownTitle, Strings.slotScrollDownDesc, prefs::scrollDownKey),
             Slot(Strings.slotScrollLeftTitle, Strings.slotScrollLeftDesc, prefs::scrollLeftKey),
-            Slot(Strings.slotScrollRightTitle, Strings.slotScrollRightDesc, prefs::scrollRightKey)
+            Slot(Strings.slotScrollRightTitle, Strings.slotScrollRightDesc, prefs::scrollRightKey),
+            Slot(Strings.slotDragLockTitle, Strings.slotDragLockDesc, prefs::dragLockKey),
+            Slot(Strings.slotBackTitle, Strings.slotBackDesc, prefs::backKey),
+            Slot(Strings.slotHomeTitle, Strings.slotHomeDesc, prefs::homeKey),
+            Slot(Strings.slotRecentsTitle, Strings.slotRecentsDesc, prefs::recentsKey),
+            Slot(Strings.slotVolumeUpTitle, Strings.slotVolumeUpDesc, prefs::volumeUpKey),
+            Slot(Strings.slotVolumeDownTitle, Strings.slotVolumeDownDesc, prefs::volumeDownKey),
+            Slot(Strings.slotScreenshotTitle, Strings.slotScreenshotDesc, prefs::screenshotKey)
         )
     }
 
@@ -400,7 +407,7 @@ class MainActivity : ComponentActivity() {
         val st = MouseHub.state
         val on = MouseHub.mouseModeOn
         val checks = Readiness.evaluate(keyName(prefs.toggleKey))
-        val rel = Updater.pending(prefs)
+        val rel = if (prefs.autoUpdate) Updater.pending(prefs) else null
         return MainState(
             on = on,
             masterDesc = when {
@@ -426,6 +433,7 @@ class MainActivity : ComponentActivity() {
                 MouseHub.grab != null -> Strings.grabRunning
                 else -> Strings.grabNotRunning
             },
+            autoUpdate = prefs.autoUpdate,
             updateDesc = rel?.let { Strings.updateMessage(it.version) },
             storageDesc = if (DebugTools.ENABLED) {
                 if (DebugTools.hasStorageAccess(this)) Strings.storageGranted else Strings.storageNotGranted
@@ -503,6 +511,11 @@ class MainActivity : ComponentActivity() {
             onKeys = { openPage(Page.KEYS, keysFocus) },
             onWhitelist = { dialog = Dlg.Whitelist },
             onGrab = { MouseHub.setGrabOnly(!prefs.grabOnly) },
+            onAutoUpdate = {
+                prefs.autoUpdate = !prefs.autoUpdate
+                if (!prefs.autoUpdate) prefs.pendingUpdate = ""
+                render()
+            },
             onOpenLog = { openPage(Page.LOG, logFocus) },
             onNudgeRight = { MouseHub.engine?.nudge(120, 0) ?: toast(Strings.notConnectedToast) },
             onNudgeDown = { MouseHub.engine?.nudge(0, 120) ?: toast(Strings.notConnectedToast) },
@@ -653,7 +666,7 @@ class MainActivity : ComponentActivity() {
 
     private fun diagnose() {
         val cmd = "echo uid=$(id -u); getprop ro.build.version.release; getprop ro.build.version.sdk; " +
-            "getprop ro.product.model; ls -l /system/bin/hid /dev/uhid 2>&1; " +
+            "getprop ro.product.model; ls -l /dev/uhid 2>&1; " +
             "settings get secure enabled_accessibility_services"
         MouseHub.execOnce(cmd) { r ->
             DLog.i(Strings.diagnosePrefix + r.getOrElse { "${Strings.diagnoseErrorPrefix}${it.message}" })

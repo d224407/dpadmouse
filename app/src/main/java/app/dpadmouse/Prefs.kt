@@ -2,6 +2,8 @@ package app.dpadmouse
 
 import android.content.Context
 import android.view.KeyEvent
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 
 /**
  * Settings. Values read on hot paths (every key event, every cursor tick) are cached in memory
@@ -97,6 +99,31 @@ class Prefs(context: Context) {
     var scrollRightKey: Int = sp.getInt("key_scroll_right", KeyEvent.KEYCODE_UNKNOWN)
         set(v) { field = v; sp.edit().putInt("key_scroll_right", v).apply() }
 
+    // Extra actions on keys (unmapped by default). Back/Home/Recents/volume/screenshot run as a shell `input keyevent`.
+    var backKey by KeyPref("key_back")
+    var homeKey by KeyPref("key_home")
+    var recentsKey by KeyPref("key_recents")
+    var volumeUpKey by KeyPref("key_volume_up")
+    var volumeDownKey by KeyPref("key_volume_down")
+    var screenshotKey by KeyPref("key_screenshot")
+
+    /** Press once to hold the left button (drag), press again to let go. */
+    var dragLockKey by KeyPref("key_drag_lock")
+
+    /** Check GitHub for a newer release when the app starts; off = never check and never show updates. */
+    var autoUpdate: Boolean
+        get() = sp.getBoolean("auto_update", true)
+        set(v) = sp.edit().putBoolean("auto_update", v).apply()
+
+    private inner class KeyPref(private val name: String) : ReadWriteProperty<Any?, Int> {
+        @Volatile private var value = sp.getInt(name, KeyEvent.KEYCODE_UNKNOWN)
+        override fun getValue(thisRef: Any?, property: KProperty<*>): Int = value
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
+            this.value = value
+            sp.edit().putInt(name, value).apply()
+        }
+    }
+
     /** Newest release found by the update check ("version|url|size"), empty when up to date. */
     var pendingUpdate: String
         get() = sp.getString("pending_update", "") ?: ""
@@ -172,6 +199,13 @@ class Prefs(context: Context) {
         scrollDownKey = DEF_SCROLL_DOWN
         scrollLeftKey = KeyEvent.KEYCODE_UNKNOWN
         scrollRightKey = KeyEvent.KEYCODE_UNKNOWN
+        backKey = KeyEvent.KEYCODE_UNKNOWN
+        homeKey = KeyEvent.KEYCODE_UNKNOWN
+        recentsKey = KeyEvent.KEYCODE_UNKNOWN
+        volumeUpKey = KeyEvent.KEYCODE_UNKNOWN
+        volumeDownKey = KeyEvent.KEYCODE_UNKNOWN
+        screenshotKey = KeyEvent.KEYCODE_UNKNOWN
+        dragLockKey = KeyEvent.KEYCODE_UNKNOWN
     }
 
     companion object {
