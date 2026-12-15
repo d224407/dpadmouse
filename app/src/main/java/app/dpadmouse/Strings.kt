@@ -102,7 +102,6 @@ object Strings {
     val invalidPortToast get() = t("Port must be 1-65535", "Cổng phải từ 1-65535")
 
     // --- Control section
-    val sectionControl get() = t("Control", "Điều khiển")
     val sensitivityRowName get() = t("Sensitivity", "Độ nhạy")
     fun sensitivityDesc(v: Int) = t("$v / 100  -  press Left / Right to adjust", "$v / 100  -  bấm Trái / Phải để chỉnh")
     val mapKeysRowName get() = t("Map keys", "Gán phím")

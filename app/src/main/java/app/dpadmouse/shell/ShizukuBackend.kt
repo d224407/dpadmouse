@@ -9,7 +9,6 @@ import kotlin.concurrent.thread
 class ShizukuBackend(private val context: Context) : ShellBackend {
 
     override val label = "Shizuku"
-    override var onHidOutput: ((String) -> Unit)? = null
     override var onDisconnected: (() -> Unit)? = null
     override var onPhase: ((ShellPhase) -> Unit)? = null
 
@@ -21,8 +20,6 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
     @Volatile private var grab: Process? = null
     @Volatile private var grabAlive = false
     @Volatile private var closing = false
-
-    override val isConnected: Boolean get() = hid == null || hidAlive
 
     override fun connect() {
         onPhase?.invoke(ShellPhase.CONNECTING)
@@ -53,7 +50,6 @@ class ShizukuBackend(private val context: Context) : ShellBackend {
                         hidReady = true
                     } else if (line.isNotBlank()) {
                         if (hidTail.length < 400) hidTail.append(line).append(' ')
-                        onHidOutput?.invoke(line)
                     }
                 }
             } catch (_: Exception) {

@@ -26,7 +26,6 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
 
     private var labelText = "ADB"
     override val label: String get() = labelText
-    override var onHidOutput: ((String) -> Unit)? = null
     override var onDisconnected: (() -> Unit)? = null
     override var onPhase: ((ShellPhase) -> Unit)? = null
 
@@ -40,9 +39,6 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
     @Volatile private var grab: AdbInteractiveSession? = null
     @Volatile private var grabAlive = false
     @Volatile private var closing = false
-
-    override val isConnected: Boolean
-        get() = client?.isClosed == false && (hid == null || hidAlive)
 
     override fun connect() {
         runBlocking { connectAsync() }
@@ -143,7 +139,6 @@ class AdbKtBackend(private val context: Context, private val prefs: Prefs) : She
                         } else {
                             DLog.w("uhid: $line")
                             if (hidTail.length < 400) hidTail.append(line).append(' ')
-                            onHidOutput?.invoke(line)
                         }
                     }
                 }

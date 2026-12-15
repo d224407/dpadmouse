@@ -139,7 +139,7 @@ class Prefs(context: Context) {
         set(v) { field = v; sp.edit().putBoolean("grab_only", v).apply() }
 
     // Scan codes learned while mapping keys ("scan:keycode,..."): exact for remotes with custom key layouts.
-    private var scans: String = sp.getString("scans", "") ?: ""
+    @Volatile private var scans: String = sp.getString("scans", "") ?: ""
 
     fun learnedScans(): Map<Int, Int> = scans.split(',').mapNotNull {
         val p = it.split(':')

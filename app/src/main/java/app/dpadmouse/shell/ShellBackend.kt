@@ -12,10 +12,6 @@ class NeedsPairing(val port: Int) : IOException("Pairing required")
 /** A channel for running commands with shell permission: local ADB (adb-kt) or Shizuku. */
 interface ShellBackend : Closeable {
     val label: String
-    val isConnected: Boolean
-
-    /** stdout/stderr of the uhid helper (per line, READY excluded). */
-    var onHidOutput: ((String) -> Unit)?
 
     /** Called when the connection is lost unexpectedly. */
     var onDisconnected: (() -> Unit)?

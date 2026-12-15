@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.dp
 import app.dpadmouse.service.ScanMap
 import app.dpadmouse.shell.ShellPhase
 import app.dpadmouse.shell.ShizukuLink
@@ -633,8 +632,7 @@ class MainActivity : ComponentActivity() {
                 else -> retryAccessibility()
             }
             CheckId.BACKGROUND -> if (connected) {
-                val pkg = packageName
-                MouseHub.execOnce("cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow") { render() }
+                MouseHub.execOnce(MouseHub.allowBackgroundCommand()) { render() }
             } else {
                 MouseHub.connect()
             }

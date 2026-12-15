@@ -539,7 +539,6 @@ object MouseHub {
         }
     }
 
-    /** Like [execSync] but non-blocking; the callback runs on the main thread. */
     /** Sends an Android key (Back, Home, volume...) to the system through the shell. */
     fun sendKey(code: Int) {
         actionExec.execute {
@@ -548,6 +547,7 @@ object MouseHub {
         }
     }
 
+    /** Like [execSync] but non-blocking; the callback runs on the main thread. */
     fun execOnce(command: String, callback: (Result<String>) -> Unit) {
         io.execute {
             val result = runCatching { execSync(command) }
@@ -581,11 +581,16 @@ object MouseHub {
         val pkg = appContext.packageName
         if (pm.isIgnoringBatteryOptimizations(pkg)) return
         try {
-            val out = b.exec("cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow")
+            val out = b.exec(allowBackgroundCommand())
             DLog.i("Battery allowlist: ${out.trim()}")
         } catch (t: Throwable) {
             DLog.w("Could not allow background: ${t.message}")
         }
+    }
+
+    fun allowBackgroundCommand(): String {
+        val pkg = appContext.packageName
+        return "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
     }
 
     fun backgroundAllowed(): Boolean {

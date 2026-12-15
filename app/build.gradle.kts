@@ -25,7 +25,6 @@ android {
         versionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
         // "owner/repo" for the update check; empty (check disabled) outside CI.
         buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
