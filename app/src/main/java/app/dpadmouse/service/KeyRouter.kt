@@ -76,7 +76,9 @@ object KeyRouter {
             if (down && first) engine.toggleHold(HidMouse.BTN_LEFT)
             return true
         }
-        return false
+        // While the mouse is on, the OK key must never reach the app: it would activate the focused item
+        // (where the D-pad stopped) on top of the click at the cursor.
+        return isConfirmKey(code)
     }
 
     /** The Android key to send for a key mapped to a system action, 0 if none. */
@@ -90,6 +92,9 @@ object KeyRouter {
         code == p.screenshotKey -> KeyEvent.KEYCODE_SYSRQ
         else -> 0
     }
+
+    private fun isConfirmKey(code: Int): Boolean =
+        code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
 
     private fun isClickKey(code: Int, clickKey: Int): Boolean {
         if (code == KeyEvent.KEYCODE_UNKNOWN || clickKey == KeyEvent.KEYCODE_UNKNOWN) return false
