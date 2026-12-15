@@ -45,6 +45,11 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
+      - name: Build debug APK
+        run: |
+          ./gradlew assembleDebug -PappVersionCode=$VERSION_CODE -PappVersionName=$VERSION_NAME
+          mv app/build/outputs/apk/debug/*.apk "dpadmouse-v$VERSION_NAME-debug.apk"
+
       - name: Prepare release keystore
         if: env.HAS_KEYSTORE == 'true'
         env:
@@ -68,6 +73,12 @@ jobs:
         with:
           name: apk
           path: dpadmouse-v${{ env.VERSION_NAME }}.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-debug
+          path: dpadmouse-v${{ env.VERSION_NAME }}-debug.apk
 
   # Releases are published from main only; other branches just build and upload artifacts.
   release:

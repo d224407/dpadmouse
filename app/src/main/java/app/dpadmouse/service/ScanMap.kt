@@ -84,13 +84,15 @@ object ScanMap {
                 listOf(
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
                     KeyEvent.KEYCODE_DPAD_RIGHT, prefs.clickKey, prefs.rightClickKey, prefs.middleClickKey, prefs.scrollUpKey,
-                    prefs.scrollDownKey, prefs.scrollLeftKey, prefs.scrollRightKey
+                    prefs.scrollDownKey, prefs.scrollLeftKey, prefs.scrollRightKey,
+                    prefs.backKey, prefs.homeKey, prefs.recentsKey, prefs.volumeUpKey, prefs.volumeDownKey,
+                    prefs.screenshotKey, prefs.dragLockKey
                 )
             )
-            if (prefs.clickKey == KeyEvent.KEYCODE_DPAD_CENTER) {
-                wanted.add(KeyEvent.KEYCODE_ENTER)
-                wanted.add(KeyEvent.KEYCODE_NUMPAD_ENTER)
-            }
+            // OK never goes to the app while the mouse is on, whichever key does the click.
+            wanted.add(KeyEvent.KEYCODE_DPAD_CENTER)
+            wanted.add(KeyEvent.KEYCODE_ENTER)
+            wanted.add(KeyEvent.KEYCODE_NUMPAD_ENTER)
         }
         wanted.remove(KeyEvent.KEYCODE_UNKNOWN)
         val consume = map.filter { it.value in wanted && it.value !in protectedKeys && it.key !in protect }
