@@ -1,14 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Key filtering only: this service never reads the screen, so it subscribes to NO accessibility
-  events (no accessibilityEventTypes / notificationTimeout) and does not request window content
-  or view ids. The system therefore never builds or dispatches events to us; the only per-use
-  cost is onKeyEvent().
-  feedbackHaptic (not feedbackGeneric): KeyMapper found that feedbackGeneric breaks the OK key
-  on Android TV (KeyMapper issue #2210).
-  If key interception ever stops on some firmware, add back
-  android:accessibilityEventTypes="typeWindowStateChanged".
--->
+<!-- Key filtering only: no events subscribed. feedbackHaptic, because feedbackGeneric breaks the OK key on Android TV. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackHaptic"
     android:accessibilityFlags="flagDefault|flagRequestFilterKeyEvents"

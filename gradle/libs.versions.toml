@@ -31,7 +31,7 @@ shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-# AGP 9 has Kotlin built in; this plugin only puts the right KGP version on the classpath (same as FuseHide).
+# AGP 9 has Kotlin built in; this plugin only puts the right KGP version on the classpath.
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 # Compose compiler plugin must match the Kotlin version.
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

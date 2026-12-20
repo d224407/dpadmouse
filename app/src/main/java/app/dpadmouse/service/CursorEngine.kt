@@ -242,7 +242,7 @@ class CursorEngine(
         private const val TICK_MS = 16L
         private const val MAX_DT = 0.05f // s
 
-        // Cursor motion (px/s), same easing model as the TvBrowser app; scaled by the sensitivity setting.
+        // Cursor motion (px/s), scaled by the sensitivity setting.
         private const val BASE_SPEED = 300f
         private const val MAX_SPEED = 3000f
         private const val ACCEL_TIME = 0.8f // s of holding to reach the max speed

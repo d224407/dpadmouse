@@ -255,10 +255,6 @@ fun KeysScreen(
                         trailing = { ValueChip(s.keyName) })
                 }
             })
-            Text(
-                Strings.keysPageNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
-                modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp)
-            )
             Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 ExpressiveButton(Strings.resetDefaultsBtn, onReset, Modifier.weight(1f))
             }

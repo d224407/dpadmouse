@@ -193,12 +193,6 @@ object Strings {
     val autoUpdateRowName get() = t("Check for updates on start", "Kiểm tra cập nhật khi mở app")
     val autoUpdateRowDesc get() = t("Off: never checks and never shows updates", "Tắt: không kiểm tra và không hiện cập nhật")
     val slotScrollRightDesc get() = t("Horizontal scroll. Unset by default", "Cuộn ngang. Mặc định để trống")
-    val keysPageNote get() = t(
-        "Select an item, then press a key on the controller (Back cancels). Hold OK on an item to clear it. " +
-            "Arrows always move the cursor while the mouse is on.",
-        "Chọn một mục rồi bấm phím trên điều khiển (Back để huỷ). Giữ OK trên mục để xoá phím. " +
-            "Mũi tên luôn dùng để di chuyển khi chuột đang bật."
-    )
     val resetDefaultsBtn get() = t("Restore defaults", "Khôi phục mặc định")
     fun keyClearedToast(title: String) = t("$title: key cleared", "$title: đã xoá phím")
 

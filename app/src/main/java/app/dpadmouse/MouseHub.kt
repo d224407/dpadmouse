@@ -661,13 +661,8 @@ object MouseHub {
     }
 
     /**
-     * Enables the app's accessibility service and WAITS until it is really bound.
-     *
-     * Android only (re)binds a service when the setting value actually CHANGES. If our entry is already
-     * listed but the service isn't running (stale binding after an update, crash, force-stop), re-writing
-     * the same list does nothing, so the list is first written without us, then with us. Each attempt is
-     * verified via onServiceConnected and retried with longer gaps on slow boxes. Concurrent callers share
-     * one run (before, rapid taps interleaved remove/add cycles and unbound the service just bound).
+     * Enables the accessibility service and waits until it is bound. Android rebinds only when the setting
+     * changes, so the list is written without us first, then with us. Concurrent callers share one run.
      */
     fun enableAccessibilityService(callback: (Result<String>) -> Unit = {}) {
         if (serviceActive()) {
