@@ -94,7 +94,7 @@ class MainActions(
     val onSensStep: (Int) -> Unit,
     val onKeys: () -> Unit,
     val onWhitelist: () -> Unit,
-    val onGrab: () -> Unit,
+    val onMode: () -> Unit,
     val onAutoUpdate: () -> Unit,
     val onOpenLog: () -> Unit,
     val onNudgeRight: () -> Unit,
@@ -193,7 +193,10 @@ fun MainScreen(
 
             SectionTitle(Strings.sectionAdvanced)
             SettingsGroup(
-                { c -> SettingRow(Strings.grabOnlyRowName, c, desc = st.grabDesc, onClick = act.onGrab, trailing = { SwitchTrailing(st.grabOn) }) },
+                { c ->
+                    SettingRow(Strings.modeRowName, c, desc = st.grabDesc, onClick = act.onMode,
+                        trailing = { ValueChip(if (st.grabOn) Strings.modeGrab else Strings.modeAccessibility) })
+                },
                 { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) },
                 { c ->
                     SettingRow(Strings.autoUpdateRowName, c, desc = Strings.autoUpdateRowDesc, onClick = act.onAutoUpdate,

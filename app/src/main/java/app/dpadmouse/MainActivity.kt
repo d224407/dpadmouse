@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     private sealed interface Dlg {
         data object Language : Dlg
+        data object Mode : Dlg
         class Input(val title: String, val initial: String, val numeric: Boolean, val onOk: (String) -> Unit) : Dlg
         class Learn(val slot: Slot) : Dlg
         data object Whitelist : Dlg
@@ -226,12 +227,11 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // A working connection ends the setup.
+        // A working connection moves on to the operating mode.
         LaunchedEffect(page, setupStep, connected) {
-            if (page == Page.SETUP && setupStep != SetupStep.CHOOSE && connected) {
+            if (page == Page.SETUP && (setupStep == SetupStep.ADB || setupStep == SetupStep.SHIZUKU) && connected) {
                 prefs.setupDone = true
-                setupStep = SetupStep.CHOOSE
-                showPage(Page.MAIN)
+                setupStep = SetupStep.MODE
             }
         }
 
@@ -342,6 +342,17 @@ class MainActivity : ComponentActivity() {
                     onDismiss = { dialog = null }
                 )
             }
+            Dlg.Mode -> LanguageDialog(
+                title = Strings.modeRowName,
+                names = listOf(Strings.modeAccessibility, Strings.modeGrab),
+                selected = if (prefs.grabOnly) 1 else 0,
+                cancelText = Strings.cancelBtn,
+                onPick = { i ->
+                    dialog = null
+                    MouseHub.setGrabOnly(i == 1)
+                },
+                onDismiss = { dialog = null }
+            )
             is Dlg.Input -> InputDialog(
                 title = d.title,
                 initial = d.initial,
@@ -428,7 +439,7 @@ class MainActivity : ComponentActivity() {
             whitelistDesc = Strings.whitelistDesc(prefs.whitelist().size),
             grabOn = prefs.grabOnly,
             grabDesc = when {
-                !prefs.grabOnly -> Strings.grabOff
+                !prefs.grabOnly -> Strings.modeAccessibilityDesc
                 MouseHub.grab != null -> Strings.grabRunning
                 else -> Strings.grabNotRunning
             },
@@ -484,7 +495,8 @@ class MainActivity : ComponentActivity() {
                 ShizukuLink.State.STOPPED, ShizukuLink.State.DENIED -> Strings.openShizuku
                 ShizukuLink.State.NEEDS_PERMISSION -> Strings.grantPermission
                 else -> null
-            }
+            },
+            grabOn = prefs.grabOnly
         )
     }
 
@@ -509,7 +521,7 @@ class MainActivity : ComponentActivity() {
             onSensStep = { prefs.sensitivity = prefs.sensitivity + it; render() },
             onKeys = { openPage(Page.KEYS, keysFocus) },
             onWhitelist = { dialog = Dlg.Whitelist },
-            onGrab = { MouseHub.setGrabOnly(!prefs.grabOnly) },
+            onMode = { dialog = Dlg.Mode },
             onAutoUpdate = {
                 prefs.autoUpdate = !prefs.autoUpdate
                 if (!prefs.autoUpdate) prefs.pendingUpdate = ""
@@ -527,6 +539,11 @@ class MainActivity : ComponentActivity() {
     private val setupActions by lazy {
         SetupActions(
             onBack = ::setupBack,
+            onSkip = { if (setupStep == SetupStep.MODE) finishSetup() else setupStep = SetupStep.MODE },
+            onPickMode = {
+                MouseHub.setGrabOnly(it)
+                finishSetup()
+            },
             onPickAdb = {
                 MouseHub.switchMethod(Prefs.METHOD_ADB)
                 setupStep = SetupStep.ADB
@@ -589,8 +606,15 @@ class MainActivity : ComponentActivity() {
         showPage(p)
     }
 
+    private fun finishSetup() {
+        prefs.setupDone = true
+        setupStep = SetupStep.CHOOSE
+        showPage(Page.MAIN)
+    }
+
     private fun setupBack() {
         when {
+            setupStep == SetupStep.MODE && prefs.setupDone -> finishSetup()
             setupStep != SetupStep.CHOOSE -> setupStep = SetupStep.CHOOSE
             prefs.setupDone -> showPage(Page.MAIN)
             else -> finish()

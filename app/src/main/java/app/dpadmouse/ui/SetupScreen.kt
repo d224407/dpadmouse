@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.dpadmouse.Prefs
 import app.dpadmouse.Strings
 
-enum class SetupStep { CHOOSE, ADB, SHIZUKU }
+enum class SetupStep { CHOOSE, ADB, SHIZUKU, MODE }
 
 class SetupState(
     val step: SetupStep,
@@ -42,11 +42,15 @@ class SetupState(
     val port: String,
     val tls: Boolean,
     // Shizuku
-    val shizukuAction: String?
+    val shizukuAction: String?,
+    // Operating mode
+    val grabOn: Boolean
 )
 
 class SetupActions(
     val onBack: () -> Unit,
+    val onSkip: () -> Unit,
+    val onPickMode: (Boolean) -> Unit,
     val onPickAdb: () -> Unit,
     val onPickShizuku: () -> Unit,
     val onRetry: () -> Unit,
@@ -71,6 +75,7 @@ fun SetupScreen(st: SetupState, act: SetupActions, scroll: ScrollState, firstFoc
                     SetupStep.CHOOSE -> Choose(st, act, firstFocus)
                     SetupStep.ADB -> Adb(st, act, firstFocus)
                     SetupStep.SHIZUKU -> Shizuku(st, act, firstFocus)
+                    SetupStep.MODE -> Mode(st, act, firstFocus)
                 }
             }
         }
@@ -87,7 +92,23 @@ private fun Choose(st: SetupState, act: SetupActions, firstFocus: FocusRequester
         { c ->
             SettingRow(Strings.methodShizuku, c, desc = Strings.methodShizukuDesc, active = st.method == Prefs.METHOD_SHIZUKU,
                 onClick = act.onPickShizuku, trailing = { Chevron() })
-        }
+        },
+        { c -> SettingRow(Strings.skipBtn, c, onClick = act.onSkip) }
+    )
+}
+
+@Composable
+private fun Mode(st: SetupState, act: SetupActions, firstFocus: FocusRequester) {
+    SettingsGroup(
+        { c ->
+            SettingRow(Strings.modeAccessibility, c, desc = Strings.modeAccessibilityDesc, active = !st.grabOn,
+                focusRequester = firstFocus, onClick = { act.onPickMode(false) })
+        },
+        { c ->
+            SettingRow(Strings.modeGrab, c, desc = Strings.modeGrabDesc, active = st.grabOn,
+                onClick = { act.onPickMode(true) })
+        },
+        { c -> SettingRow(Strings.skipBtn, c, onClick = act.onSkip) }
     )
 }
 

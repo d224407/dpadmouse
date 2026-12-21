@@ -38,7 +38,8 @@ object Strings {
     fun connectionAdbManual(host: String, port: Int, tls: Boolean) =
         "ADB $host:$port (" + (if (tls) "TLS" else "TCP") + ")"
     val connectionShizuku get() = "Shizuku"
-    val grabOff get() = t("Off: uses the accessibility service", "Tắt: dùng dịch vụ trợ năng")
+    val modeAccessibilityDesc get() = t("Blocks the mouse keys through the accessibility service", "Chặn phím chuột bằng dịch vụ trợ năng")
+    val modeGrabDesc get() = t("No accessibility service, only the mouse keys are blocked", "Không dùng dịch vụ trợ năng, chỉ chặn phím chuột")
 
     // --- Ready check
     val checkShell get() = t("Shell access", "Quyền shell")
@@ -150,7 +151,10 @@ object Strings {
     fun whitelistDesc(n: Int) = t("Never blocked. Custom keys: $n", "Không bao giờ bị chặn. Phím thêm: $n")
     val whitelistAddBtn get() = t("Add key", "Thêm phím")
     val closeBtn get() = t("Close", "Đóng")
-    val grabOnlyRowName get() = t("Block keys with EVIOCGRAB only", "Chỉ chặn phím bằng EVIOCGRAB")
+    val modeRowName get() = t("Operating mode", "Chế độ hoạt động")
+    val modeAccessibility get() = t("Accessibility service", "Dịch vụ trợ năng")
+    val modeGrab get() = "EVIOCGRAB"
+    val skipBtn get() = t("Skip", "Bỏ qua")
     val grabNotRunning get() = t("EVIOCGRAB is not running. Turn mouse mode on to start it", "EVIOCGRAB chưa chạy. Bật chế độ chuột để khởi động")
     val a11yEnablingToast get() = t("Enabling accessibility service…", "Đang bật dịch vụ trợ năng…")
     fun toggleDesc(keyName: String) = t("On/off key: $keyName", "Bật/tắt: $keyName")
