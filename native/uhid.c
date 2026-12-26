@@ -135,10 +135,18 @@ static void handle(const char *line) {
 int main(void) {
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
-    sa.sa_handler = on_signal; /* no SA_RESTART: poll() must wake up */
+    sa.sa_handler = on_signal;
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
+    /* Blocked except inside ppoll(), so a signal can't slip in between the quit check and the wait. */
+    sigset_t block, waiting;
+    sigemptyset(&block);
+    sigaddset(&block, SIGTERM);
+    sigaddset(&block, SIGHUP);
+    sigaddset(&block, SIGINT);
+    sigprocmask(SIG_BLOCK, &block, NULL);
+    sigemptyset(&waiting);
     signal(SIGPIPE, SIG_IGN);
 
     fd = open("/dev/uhid", O_RDWR | O_CLOEXEC | O_NONBLOCK);
@@ -151,7 +159,7 @@ int main(void) {
     char buf[512];
     size_t len = 0;
     while (!stop) {
-        if (poll(p, 2, -1) < 0) {
+        if (ppoll(p, 2, NULL, &waiting) < 0) {
             if (errno == EINTR) continue;
             break;
         }

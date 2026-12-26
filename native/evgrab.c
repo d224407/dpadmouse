@@ -15,6 +15,7 @@
  *   READY <n> | OK | REGRAB | WARN <msg> | ERR <msg> | E <code> <val>
  *
  * Fail-open: no command for WATCHDOG_MS (app hung) -> grab released, re-armed by the next P.
+ * A device with a key held is grabbed only after the release. Lost or removed devices report key-ups.
  * Exits on stdin EOF or SIGTERM/SIGHUP/SIGINT, releasing every grab and virtual device.
  */
 #define _GNU_SOURCE
@@ -44,7 +45,9 @@
 struct dev {
     int fd, ui;
     char path[64], name[80];
-    unsigned char fwd[NBYTES(KEY_MAX)]; /* keys currently held down on the clone */
+    unsigned char fwd[NBYTES(KEY_MAX)];   /* keys currently held down on the clone */
+    unsigned char taken[NBYTES(KEY_MAX)]; /* consumed keys reported as held */
+    int on, dropped;                      /* grabbed; resyncing after SYN_DROPPED */
 };
 
 static struct dev devs[MAX_DEV];
@@ -52,7 +55,7 @@ static int ndev;
 static char allow[MAX_ALLOW][80];
 static int nallow;
 static int keys[MAX_KEYS], nkeys, white[MAX_KEYS], nwhite;
-static int want, grabbed, pending;
+static int want, grabbed, pending, starting;
 static long long pending_since, last_cmd;
 static volatile sig_atomic_t quit;
 
@@ -77,6 +80,8 @@ static void out(const char *fmt, ...) {
 }
 
 static int tbit(const unsigned char *b, int n) { return (b[n / 8] >> (n % 8)) & 1; }
+static void sbit(unsigned char *b, int n) { b[n / 8] |= (unsigned char)(1 << (n % 8)); }
+static void cbit(unsigned char *b, int n) { b[n / 8] &= (unsigned char)~(1 << (n % 8)); }
 
 static int in_list(const int *l, int n, int code) {
     for (int i = 0; i < n; i++)
@@ -182,21 +187,43 @@ static int keys_down(const struct dev *d) {
     return 0;
 }
 
+/* Returns 1 grabbed, 0 a key is held (retry later), -1 failed. on = 0 always releases. */
 static int grab_dev(struct dev *d, int on) {
-    if (on) {
-        if (d->ui < 0 && (d->ui = make_clone(d)) < 0) {
-            errno = ENODEV;
-            return -1;
-        }
-        return ioctl(d->fd, EVIOCGRAB, 1);
+    if (!on) {
+        release_fwd(d);
+        d->on = 0;
+        ioctl(d->fd, EVIOCGRAB, 0);
+        return 1;
     }
-    release_fwd(d);
-    return ioctl(d->fd, EVIOCGRAB, 0);
+    if (d->on) return 1;
+    /* Clone first: creating it is slow and must not sit between the key check and the grab. */
+    if (d->ui < 0 && (d->ui = make_clone(d)) < 0) {
+        errno = ENODEV;
+        return -1;
+    }
+    if (keys_down(d)) return 0;
+    if (ioctl(d->fd, EVIOCGRAB, 1) < 0) return -1;
+    if (keys_down(d)) { /* pressed in between: the system saw the press, so it must see the release */
+        ioctl(d->fd, EVIOCGRAB, 0);
+        return 0;
+    }
+    d->on = 1;
+    return 1;
+}
+
+/* Reports the release of every consumed key that is no longer held (all of them if state is NULL). */
+static void release_taken(struct dev *d, const unsigned char *state) {
+    for (int c = 0; c <= KEY_MAX; c++)
+        if (tbit(d->taken, c) && !(state && tbit(state, c))) {
+            cbit(d->taken, c);
+            out("E %d 0\n", c);
+        }
 }
 
 static void free_dev(int i) {
     struct dev *d = &devs[i];
-    if (grabbed) grab_dev(d, 0);
+    release_taken(d, NULL);
+    if (d->on) grab_dev(d, 0);
     if (d->ui >= 0) {
         ioctl(d->ui, UI_DEV_DESTROY);
         close(d->ui);
@@ -256,37 +283,41 @@ static void release_all(void) {
     pending = 0;
 }
 
-/* Grabs only when no key is held (a held key would end up stuck). Returns 1 done, 0 waiting, -1 failed. */
+static int on_device(struct dev *d);
+
+/* Grabs all devices or none. Returns 1 done, 0 waiting for a key release, -1 failed. */
 static int try_grab(void) {
     scan();
     if (ndev == 0) {
-        out("ERR no allowed device found\n");
+        if (starting) out("ERR no allowed device found\n");
         return -1;
     }
-    for (int i = 0; i < ndev; i++)
-        if (keys_down(&devs[i])) {
+    for (int i = 0; i < ndev; i++) {
+        on_device(&devs[i]); /* events from before the grab must not be passed through twice */
+        int r = grab_dev(&devs[i], 1);
+        if (r == 1) continue;
+        if (r < 0 && starting) out("ERR grab %s: %s\n", devs[i].path, strerror(errno));
+        for (int j = 0; j < i; j++) grab_dev(&devs[j], 0);
+        if (r == 0) {
             if (!pending) pending_since = now_ms();
             pending = 1;
-            return 0;
         }
-    for (int i = 0; i < ndev; i++)
-        if (grab_dev(&devs[i], 1) < 0) {
-            out("ERR grab %s: %s\n", devs[i].path, strerror(errno));
-            for (int j = 0; j < i; j++) grab_dev(&devs[j], 0);
-            return -1;
-        }
+        return r;
+    }
     pending = 0;
     grabbed = 1;
     return 1;
 }
 
-static void do_grab(int announce) {
+/* A failed start gives up; a failed re-arm (after the watchdog) is retried on every heartbeat. */
+static void do_grab(void) {
     int r = try_grab();
     if (r == 1) {
-        out(announce ? "OK\n" : "REGRAB\n");
+        out(starting ? "OK\n" : "REGRAB\n");
+        starting = 0;
     } else if (r < 0) {
-        want = 0;
         pending = 0;
+        if (starting) want = starting = 0;
     }
 }
 
@@ -311,10 +342,10 @@ static void command(char *line) {
     last_cmd = now_ms();
     if (line[0] == 'G') {
         if (atoi(line + 1)) {
-            want = 1;
-            do_grab(1);
+            want = starting = 1;
+            do_grab();
         } else {
-            want = 0;
+            want = starting = 0;
             release_all();
             out("OK\n");
         }
@@ -323,7 +354,7 @@ static void command(char *line) {
     } else if (line[0] == 'W') {
         parse_list(line + 1, white, &nwhite);
     } else if (line[0] == 'P') {
-        if (want && !grabbed && !pending) do_grab(0);
+        if (want && !grabbed && !pending) do_grab();
     } else if (!strcmp(line, "DC")) {
         nallow = 0;
         apply_allow();
@@ -333,6 +364,22 @@ static void command(char *line) {
     }
 }
 
+/* Brings both key states back in line after the kernel dropped events. */
+static void resync(struct dev *d) {
+    unsigned char k[NBYTES(KEY_MAX)] = {0};
+    if (ioctl(d->fd, EVIOCGKEY(sizeof k), k) < 0) return;
+    release_taken(d, k);
+    if (d->ui < 0) return;
+    int any = 0;
+    for (int c = 0; c <= KEY_MAX; c++)
+        if (tbit(d->fwd, c) && !tbit(k, c)) {
+            cbit(d->fwd, c);
+            emit(d->ui, EV_KEY, c, 0);
+            any = 1;
+        }
+    if (any) emit(d->ui, EV_SYN, SYN_REPORT, 0);
+}
+
 /* Returns -1 when the device is gone. */
 static int on_device(struct dev *d) {
     struct input_event ie[32];
@@ -340,22 +387,38 @@ static int on_device(struct dev *d) {
     if (r < 0) return (errno == EAGAIN || errno == EINTR) ? 0 : -1;
     for (size_t i = 0; i < (size_t)r / sizeof ie[0]; i++) {
         struct input_event *e = &ie[i];
-        if (e->type == EV_KEY && consumed(e->code)) {
-            /* Pressed while the key was still passed through (mode switched mid-hold): release it on
-             * the clone too, or the system keeps a stuck key. */
-            if (e->value == 0 && d->ui >= 0 && e->code <= KEY_MAX && tbit(d->fwd, e->code)) {
-                d->fwd[e->code / 8] &= (unsigned char)~(1 << (e->code % 8));
-                emit(d->ui, EV_KEY, e->code, 0);
-                emit(d->ui, EV_SYN, SYN_REPORT, 0);
-                continue;
-            }
-            if (e->value != 2) out("E %d %d\n", e->code, e->value);
+        if (e->type == EV_SYN && e->code == SYN_DROPPED) {
+            d->dropped = 1;
             continue;
         }
-        if (!grabbed || d->ui < 0) continue;
+        if (d->dropped) { /* discard up to the next report, then read the real state */
+            if (e->type == EV_SYN && e->code == SYN_REPORT) {
+                d->dropped = 0;
+                resync(d);
+            }
+            continue;
+        }
         if (e->type == EV_KEY && e->code <= KEY_MAX) {
-            if (e->value == 1) d->fwd[e->code / 8] |= (unsigned char)(1 << (e->code % 8));
-            else if (e->value == 0) d->fwd[e->code / 8] &= (unsigned char)~(1 << (e->code % 8));
+            int c = e->code;
+            /* A key stays consumed until released, even if the list changes while it is held. */
+            if (tbit(d->taken, c) || consumed(c)) {
+                /* Pressed while still passed through (mode switched mid-hold): release it on the clone. */
+                if (e->value == 0 && d->ui >= 0 && tbit(d->fwd, c)) {
+                    cbit(d->fwd, c);
+                    emit(d->ui, EV_KEY, c, 0);
+                    emit(d->ui, EV_SYN, SYN_REPORT, 0);
+                    continue;
+                }
+                if (e->value == 1) sbit(d->taken, c);
+                else if (e->value == 0) cbit(d->taken, c);
+                if (e->value != 2) out("E %d %d\n", c, e->value);
+                continue;
+            }
+        }
+        if (!d->on) continue;
+        if (e->type == EV_KEY && e->code <= KEY_MAX) {
+            if (e->value == 1) sbit(d->fwd, e->code);
+            else if (e->value == 0) cbit(d->fwd, e->code);
         }
         if (write(d->ui, e, sizeof *e) < 0) { /* queue full: drop */ }
     }
@@ -371,10 +434,18 @@ int main(void) {
     signal(SIGPIPE, SIG_IGN);
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
-    sa.sa_handler = on_signal; /* no SA_RESTART: poll() returns so the loop sees `quit` */
+    sa.sa_handler = on_signal;
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
+    /* Blocked except inside ppoll(), so a signal can't slip in between the quit check and the wait. */
+    sigset_t block, waiting;
+    sigemptyset(&block);
+    sigaddset(&block, SIGTERM);
+    sigaddset(&block, SIGHUP);
+    sigaddset(&block, SIGINT);
+    sigprocmask(SIG_BLOCK, &block, NULL);
+    sigemptyset(&waiting);
     fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
     fcntl(1, F_SETFL, fcntl(1, F_GETFL) | O_NONBLOCK);
 
@@ -392,7 +463,10 @@ int main(void) {
         pf[n++] = (struct pollfd){in, POLLIN, 0};
         for (int i = 0; i < nd; i++) pf[n++] = (struct pollfd){devs[i].fd, POLLIN, 0};
         int timeout = pending ? 30 : grabbed ? 1000 : -1;
-        if (poll(pf, n, timeout) < 0) {
+        for (int i = 0; grabbed && i < nd; i++)
+            if (!devs[i].on) timeout = 30; /* plugged in with a key held */
+        struct timespec ts = {timeout / 1000, (timeout % 1000) * 1000000L};
+        if (ppoll(pf, n, timeout < 0 ? NULL : &ts, &waiting) < 0) {
             if (errno == EINTR) continue;
             break;
         }
@@ -423,13 +497,17 @@ int main(void) {
         long long t = now_ms();
         if (pending) {
             if (t - pending_since > PENDING_MS) {
-                out("ERR keys held, could not grab\n");
-                want = 0;
+                if (starting) {
+                    out("ERR keys held, could not grab\n");
+                    want = starting = 0;
+                }
                 pending = 0;
             } else {
-                do_grab(1);
+                do_grab();
             }
         }
+        for (int i = ndev - 1; grabbed && i >= 0; i--)
+            if (!devs[i].on && grab_dev(&devs[i], 1) < 0) free_dev(i);
         if (grabbed && t - last_cmd > WATCHDOG_MS) {
             release_all();
             out("WARN released: no heartbeat\n");

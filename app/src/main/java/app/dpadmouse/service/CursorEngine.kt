@@ -156,7 +156,7 @@ class CursorEngine(
                 // starts, turns and stops are smooth instead of instant.
                 val k = 0.4f + 0.012f * prefs.sensitivity
                 val ratio = minOf((now - holdStart) / 1000f / ACCEL_TIME, 1f)
-                val target = (BASE_SPEED + (MAX_SPEED - BASE_SPEED) * ratio * ratio) * k
+                val target = (BASE_SPEED + (MAX_SPEED - BASE_SPEED) * (prefs.acceleration / 50f) * ratio * ratio) * k
                 val response = if (held != 0) RESPONSE else DECEL
                 val a = 1f - exp(-response * dt)
                 vx += (tx * target - vx) * a
@@ -188,7 +188,8 @@ class CursorEngine(
     /** Eases the scroll velocity toward a target that ramps up with the hold time. */
     private fun easeScroll(v: Float, dir: Int, start: Long, now: Long, dt: Float): Float {
         val ratio = minOf((now - start) / 1000f / SCROLL_ACCEL_TIME, 1f)
-        val target = dir * (SCROLL_BASE + (SCROLL_MAX - SCROLL_BASE) * ratio * ratio)
+        val scale = 0.2f + 0.016f * prefs.scrollSpeed // 50 = 1x
+        val target = dir * (SCROLL_BASE + (SCROLL_MAX - SCROLL_BASE) * ratio * ratio) * scale
         val response = if (dir != 0) SCROLL_RESPONSE else SCROLL_DECEL
         return v + (target - v) * (1f - exp(-response * dt))
     }
@@ -242,7 +243,7 @@ class CursorEngine(
         private const val TICK_MS = 16L
         private const val MAX_DT = 0.05f // s
 
-        // Cursor motion (px/s), scaled by the sensitivity setting.
+        // Cursor motion (px/s), scaled by sensitivity; MAX_SPEED applies at acceleration 50.
         private const val BASE_SPEED = 300f
         private const val MAX_SPEED = 3000f
         private const val ACCEL_TIME = 0.8f // s of holding to reach the max speed

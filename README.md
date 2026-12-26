@@ -10,7 +10,7 @@ Turns the D-pad of a TV remote or controller into a mouse on Android TV and Andr
   - Shizuku: only needs the Shizuku permission.
 - Ready check on the home screen: ticks what is in place (shell access, key capture, background, on/off key) and fixes the rest on select.
 - Adaptive layout for TV, boxes, tablets and phones (single column or two panes).
-- Smooth cursor with eased acceleration, diagonal movement and adjustable sensitivity.
+- Smooth cursor with eased acceleration, diagonal movement, and adjustable sensitivity, acceleration and scroll speed.
 - Left, right and middle click; hold a click key to drag.
 - Vertical and horizontal scroll that speeds up while the key is held.
 - Every key is remappable, including the mouse on/off key. Keys are learned from the remote you press.

@@ -104,7 +104,9 @@ object Strings {
 
     // --- Control section
     val sensitivityRowName get() = t("Sensitivity", "Độ nhạy")
-    fun sensitivityDesc(v: Int) = t("$v / 100  -  press Left / Right to adjust", "$v / 100  -  bấm Trái / Phải để chỉnh")
+    val accelerationRowName get() = t("Acceleration", "Gia tốc")
+    val scrollSpeedRowName get() = t("Scroll speed", "Tốc độ cuộn")
+    fun sliderDesc(v: Int) = t("$v / 100  -  press Left / Right to adjust", "$v / 100  -  bấm Trái / Phải để chỉnh")
     val mapKeysRowName get() = t("Map keys", "Gán phím")
 
     // --- Accessibility section

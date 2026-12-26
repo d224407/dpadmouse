@@ -74,7 +74,8 @@ class MainState(
     val checks: List<CheckUi>,
     val connectionDesc: String,
     val sensitivity: Int,
-    val sensDesc: String,
+    val acceleration: Int,
+    val scrollSpeed: Int,
     val toggleDesc: String,
     val whitelistDesc: String,
     val grabOn: Boolean,
@@ -92,6 +93,10 @@ class MainActions(
     val onCheck: (Int) -> Unit,
     val onSensSet: (Int) -> Unit,
     val onSensStep: (Int) -> Unit,
+    val onAccelSet: (Int) -> Unit,
+    val onAccelStep: (Int) -> Unit,
+    val onScrollSet: (Int) -> Unit,
+    val onScrollStep: (Int) -> Unit,
     val onKeys: () -> Unit,
     val onWhitelist: () -> Unit,
     val onMode: () -> Unit,
@@ -134,6 +139,30 @@ private fun HeaderBlock(st: MainState, act: MainActions) {
     }
 }
 
+/** Left/Right on the focused row adjust the value; holding the key speeds it up. */
+@Composable
+private fun SliderRow(title: String, c: Corners, value: Int, min: Int, onSet: (Int) -> Unit, onStep: (Int) -> Unit) {
+    SettingRow(
+        title, c, desc = Strings.sliderDesc(value),
+        onKey = { ev ->
+            val k = ev.nativeKeyEvent.keyCode
+            if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (ev.type == KeyEventType.KeyDown) {
+                    val rc = ev.nativeKeyEvent.repeatCount
+                    val step = when {
+                        rc < 8 -> 1
+                        rc < 25 -> 3
+                        else -> 6
+                    }
+                    onStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
+                }
+                true
+            } else false
+        },
+        below = { ExpressiveSlider(value, min, 100, onSet) }
+    )
+}
+
 /** One column on every screen: mouse, key capture, then the ready check and connection. */
 @Composable
 fun MainScreen(
@@ -164,27 +193,10 @@ fun MainScreen(
                         onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
                 },
                 { c ->
-                    // Left/Right on the focused row adjust the value; holding the key speeds it up.
-                    SettingRow(
-                        Strings.sensitivityRowName, c, desc = st.sensDesc,
-                        onKey = { ev ->
-                            val k = ev.nativeKeyEvent.keyCode
-                            if (k == AKeyEvent.KEYCODE_DPAD_LEFT || k == AKeyEvent.KEYCODE_DPAD_RIGHT) {
-                                if (ev.type == KeyEventType.KeyDown) {
-                                    val rc = ev.nativeKeyEvent.repeatCount
-                                    val step = when {
-                                        rc < 8 -> 1
-                                        rc < 25 -> 3
-                                        else -> 6
-                                    }
-                                    act.onSensStep(if (k == AKeyEvent.KEYCODE_DPAD_RIGHT) step else -step)
-                                }
-                                true
-                            } else false
-                        },
-                        below = { ExpressiveSlider(st.sensitivity, 1, 100, act.onSensSet) }
-                    )
+                    SliderRow(Strings.sensitivityRowName, c, st.sensitivity, 1, act.onSensSet, act.onSensStep)
                 },
+                { c -> SliderRow(Strings.accelerationRowName, c, st.acceleration, 0, act.onAccelSet, act.onAccelStep) },
+                { c -> SliderRow(Strings.scrollSpeedRowName, c, st.scrollSpeed, 1, act.onScrollSet, act.onScrollStep) },
                 { c ->
                     SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
                         trailing = { Chevron() })

@@ -45,6 +45,24 @@ class Prefs(context: Context) {
         get() = sp.getString("last_endpoint", "") ?: ""
         set(v) = sp.edit().putString("last_endpoint", v).apply()
 
+    /** 0..100; 0 = constant speed. */
+    @Volatile
+    var acceleration: Int = sp.getInt("acceleration", 50).coerceIn(0, 100)
+        set(v) {
+            val n = v.coerceIn(0, 100)
+            field = n
+            sp.edit().putInt("acceleration", n).apply()
+        }
+
+    /** 1..100 */
+    @Volatile
+    var scrollSpeed: Int = sp.getInt("scroll_speed", 50).coerceIn(1, 100)
+        set(v) {
+            val n = v.coerceIn(1, 100)
+            field = n
+            sp.edit().putInt("scroll_speed", n).apply()
+        }
+
     /** 1..100 */
     @Volatile
     var sensitivity: Int = sp.getInt("sensitivity", 50).coerceIn(1, 100)
