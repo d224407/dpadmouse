@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -15,8 +16,11 @@ import java.net.URL
 object Updater {
     class Release(val version: String, val url: String, val size: Long)
 
-    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    private const val CHECK_INTERVAL_MS = 15 * 60 * 1000L
     private val main = Handler(Looper.getMainLooper())
+
+    // Kept in memory on purpose: a restart must check again, a stored time would hide a new release.
+    @Volatile private var lastCheck = 0L
 
     /** The release found by the last check if it is newer than the installed version (survives restarts). */
     fun pending(prefs: Prefs): Release? {
@@ -26,21 +30,29 @@ object Updater {
         return if (isNewer(p[0])) Release(p[0], p[1], size) else null
     }
 
-    /** Background check, at most every 6 hours; [onChange] runs on the main thread when the result is stored. */
+    /** Background check, at most every 15 minutes per process; [onChange] runs on the main thread when the result is stored. */
     fun check(prefs: Prefs, onChange: () -> Unit) {
         if (!prefs.autoUpdate || BuildConfig.DEBUG || BuildConfig.UPDATE_REPO.isEmpty()) return
-        val now = System.currentTimeMillis()
-        if (now - prefs.lastUpdateCheck < CHECK_INTERVAL_MS) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastCheck != 0L && now - lastCheck < CHECK_INTERVAL_MS) return
+        lastCheck = now
         Thread({
             runCatching { fetchLatest() }
                 .onSuccess { rel ->
-                    prefs.lastUpdateCheck = now
                     prefs.pendingUpdate =
                         if (rel != null && isNewer(rel.version)) "${rel.version}|${rel.url}|${rel.size}" else ""
                     main.post { onChange() }
                 }
-                .onFailure { DLog.w("Update check failed: ${it.message}") }
+                .onFailure {
+                    lastCheck = 0L // try again on the next start
+                    DLog.w("Update check failed: ${it.message}")
+                }
         }, "dpadmouse-update-check").apply { isDaemon = true; start() }
+    }
+
+    /** Lets the next [check] run at once. */
+    fun resetThrottle() {
+        lastCheck = 0L
     }
 
     private fun fetchLatest(): Release? {

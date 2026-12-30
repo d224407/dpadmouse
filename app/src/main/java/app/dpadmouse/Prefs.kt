@@ -147,10 +147,6 @@ class Prefs(context: Context) {
         get() = sp.getString("pending_update", "") ?: ""
         set(v) = sp.edit().putString("pending_update", v).apply()
 
-    var lastUpdateCheck: Long
-        get() = sp.getLong("last_update_check", 0L)
-        set(v) = sp.edit().putLong("last_update_check", v).apply()
-
     /** Block keys with EVIOCGRAB only (no accessibility service). */
     @Volatile
     var grabOnly: Boolean = sp.getBoolean("grab_only", false)

@@ -530,7 +530,12 @@ class MainActivity : ComponentActivity() {
             onMode = { dialog = Dlg.Mode },
             onAutoUpdate = {
                 prefs.autoUpdate = !prefs.autoUpdate
-                if (!prefs.autoUpdate) prefs.pendingUpdate = ""
+                if (prefs.autoUpdate) {
+                    Updater.resetThrottle()
+                    Updater.check(prefs) { render() }
+                } else {
+                    prefs.pendingUpdate = ""
+                }
                 render()
             },
             onOpenLog = { openPage(Page.LOG, logFocus) },
