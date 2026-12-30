@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="a11y_description">Captures the controller\'s arrow keys to move the virtual mouse cursor while mouse mode is on.</string>
+    <string name="pairing_reader_label">Dpad Mouse pairing reader (experimental)</string>
+    <string name="pairing_reader_description">Reads the pairing code from the Wireless debugging dialog in Settings, pairs, then turns itself off.</string>
 </resources>

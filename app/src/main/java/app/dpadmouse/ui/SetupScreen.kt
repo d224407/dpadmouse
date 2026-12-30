@@ -2,6 +2,7 @@
 
 package app.dpadmouse.ui
 
+import android.os.Build
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ class SetupActions(
     val onPairCode: () -> Unit,
     val onPairPort: () -> Unit,
     val onPair: () -> Unit,
+    val onPairReader: () -> Unit,
     val onAuto: () -> Unit,
     val onHost: () -> Unit,
     val onPort: () -> Unit,
@@ -129,7 +131,7 @@ private fun Adb(st: SetupState, act: SetupActions, firstFocus: FocusRequester) {
 
     if (st.showPairing) {
         SectionTitle(Strings.sectionPair)
-        SettingsGroup(
+        val pairRows = mutableListOf<@Composable (Corners) -> Unit>(
             { c ->
                 SettingRow(Strings.pairCodeRow, c, desc = Strings.pairCodeDesc, onClick = act.onPairCode,
                     trailing = { ValueChip(st.pairCode.ifEmpty { "------" }) })
@@ -143,6 +145,12 @@ private fun Adb(st: SetupState, act: SetupActions, firstFocus: FocusRequester) {
                     trailing = if (st.pairing) ({ LoadingIndicator(Modifier.size(44.dp)) }) else null)
             }
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pairRows += { c ->
+                SettingRow(Strings.pairReaderRow, c, desc = Strings.pairReaderDesc, onClick = act.onPairReader)
+            }
+        }
+        SettingsGroupOf(pairRows)
     }
 
     SectionTitle(Strings.sectionManual)

@@ -81,5 +81,19 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <service
+            android:name=".service.PairingReaderService"
+            android:enabled="@bool/pairing_reader_enabled"
+            android:exported="true"
+            android:label="@string/pairing_reader_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/pairing_reader_config" />
+        </service>
+
     </application>
 </manifest>

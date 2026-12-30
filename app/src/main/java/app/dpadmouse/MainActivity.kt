@@ -3,6 +3,7 @@ package app.dpadmouse
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.Color
 import android.os.Bundle
@@ -572,6 +573,10 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onPair = ::pairNow,
+            onPairReader = {
+                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    .onFailure { toast(Strings.pairReaderNoSettings) }
+            },
             onAuto = { prefs.adbAuto = !prefs.adbAuto; render() },
             onHost = {
                 dialog = Dlg.Input(Strings.addressRowName, prefs.host, numeric = false) { v ->
