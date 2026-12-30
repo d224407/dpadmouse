@@ -14,7 +14,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -34,8 +33,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,6 +42,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
 import app.dpadmouse.data.KeySlot
 import app.dpadmouse.shell.ShizukuLink
 import app.dpadmouse.ui.DialogState
@@ -163,41 +162,46 @@ class MainActivity : ComponentActivity() {
                 color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
-                AnimatedContent(
-                    targetState = page,
-                    modifier = Modifier.padding(pad),
-                    transitionSpec = {
-                        (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
-                            fadeOut(animationSpec = fade)
-                    },
-                    label = "page"
-                ) { p ->
-                    when (p) {
-                        Page.MAIN -> MainScreen(
-                            state.main, actions, mainScroll, masterFocus, keysFocus, setupFocus, logFocus
-                        )
-                        Page.SETUP -> SetupScreen(state.setup, setupActions, setupScroll, setupFirstFocus)
-                        Page.KEYS -> KeysScreen(
-                            slots = state.keys,
-                            scroll = keysScroll,
-                            firstFocus = keysFirstFocus,
-                            onBack = viewModel::back,
-                            onLearn = viewModel::showLearn,
-                            onClear = viewModel::clearKey,
-                            onReset = viewModel::resetKeys
-                        )
-                        Page.LOG -> LogScreen(
-                            lines = state.logLines,
-                            filter = state.logFilter,
-                            paneFocus = logPaneFocus,
-                            onBack = viewModel::back,
-                            onSave = ::saveLog,
-                            onCopy = ::copyLog,
-                            onClear = viewModel::clearLog,
-                            onFilter = viewModel::setLogFilter
-                        )
-                    }
+                val transition = {
+                    (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
+                        fadeOut(animationSpec = fade)
                 }
+                NavDisplay(
+                    backStack = state.backStack,
+                    modifier = Modifier.padding(pad),
+                    onBack = viewModel::back,
+                    transitionSpec = { transition() },
+                    popTransitionSpec = { transition() },
+                    entryProvider = { key ->
+                        NavEntry(key) {
+                            when (it) {
+                                Page.MAIN -> MainScreen(
+                                    state.main, actions, mainScroll, masterFocus, keysFocus, setupFocus, logFocus
+                                )
+                                Page.SETUP -> SetupScreen(state.setup, setupActions, setupScroll, setupFirstFocus)
+                                Page.KEYS -> KeysScreen(
+                                    slots = state.keys,
+                                    scroll = keysScroll,
+                                    firstFocus = keysFirstFocus,
+                                    onBack = viewModel::back,
+                                    onLearn = viewModel::showLearn,
+                                    onClear = viewModel::clearKey,
+                                    onReset = viewModel::resetKeys
+                                )
+                                Page.LOG -> LogScreen(
+                                    lines = state.logLines,
+                                    filter = state.logFilter,
+                                    paneFocus = logPaneFocus,
+                                    onBack = viewModel::back,
+                                    onSave = ::saveLog,
+                                    onCopy = ::copyLog,
+                                    onClear = viewModel::clearLog,
+                                    onFilter = viewModel::setLogFilter
+                                )
+                            }
+                        }
+                    }
+                )
             }
 
             Dialogs(state)
