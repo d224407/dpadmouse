@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- License changed from Apache 2.0 to GPL 3.0.
 - Removed the on-screen note on the key mapping page.
 
 ### Fixed

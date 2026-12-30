@@ -29,4 +29,4 @@ Android 8.0 (API 26) or later. Pairing with a wireless-debugging code needs Andr
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[GNU General Public License v3.0](LICENSE)
