@@ -9,12 +9,14 @@ leakcanary = "2.14"
 junit = "4.13.2"
 lifecycle = "2.11.1"
 navigation3 = "1.2.2"
+profileinstaller = "1.4.1"
 coroutines = "1.11.0"
 adbKt = "v1.0.13"
 bouncycastle = "1.86"
 shizuku = "13.1.5"
 
 [libraries]
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }

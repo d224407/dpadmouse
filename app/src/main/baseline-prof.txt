@@ -1,0 +1,3 @@
+# Hand-written rules: compile the app code ahead of time on first install.
+HSPLapp/dpadmouse/**->**(**)**
+Lapp/dpadmouse/**;
