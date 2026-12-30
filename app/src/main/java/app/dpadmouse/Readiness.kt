@@ -1,6 +1,6 @@
 package app.dpadmouse
 
-import android.view.KeyEvent
+import app.dpadmouse.data.MouseStatus
 
 enum class CheckId { SHELL, KEYS, BACKGROUND, TOGGLE }
 
@@ -8,33 +8,38 @@ class Check(val id: CheckId, val ok: Boolean, val title: String, val desc: Strin
 
 /** What the app needs to work fully, and which of it is in place. */
 object Readiness {
-    fun evaluate(toggleName: String): List<Check> {
-        val prefs = MouseHub.prefs
-        val connected = MouseHub.state == MouseHub.State.CONNECTED
+    fun evaluate(
+        status: MouseStatus,
+        grabOnly: Boolean,
+        hasGrabDevices: Boolean,
+        toggleSet: Boolean,
+        toggleName: String
+    ): List<Check> {
+        val connected = status.state == MouseHub.State.CONNECTED
 
         val shell = Check(
             CheckId.SHELL, connected, Strings.checkShell,
             when {
-                connected -> Strings.checkShellOk(MouseHub.backendLabel)
-                MouseHub.state == MouseHub.State.CONNECTING -> Strings.statusConnecting
-                MouseHub.needsPairing -> Strings.pairingRequired
-                else -> MouseHub.lastError ?: Strings.statusDisconnected
+                connected -> Strings.checkShellOk(status.backendLabel)
+                status.state == MouseHub.State.CONNECTING -> Strings.statusConnecting
+                status.needsPairing -> Strings.pairingRequired
+                else -> status.lastError ?: Strings.statusDisconnected
             }
         )
 
-        val keys = if (prefs.grabOnly) {
-            val running = MouseHub.grab != null
+        val keys = if (grabOnly) {
+            val running = status.grabRunning
             Check(
                 CheckId.KEYS, running, Strings.checkKeys,
                 when {
                     running -> Strings.grabRunning
-                    prefs.grabDevices().isEmpty() -> Strings.mapKeyFirst
+                    !hasGrabDevices -> Strings.mapKeyFirst
                     else -> Strings.grabNotRunning
                 }
             )
         } else {
-            val active = MouseHub.serviceActive()
-            val ready = active || MouseHub.canWriteSecure()
+            val active = status.serviceActive
+            val ready = active || status.canWriteSecure
             Check(
                 CheckId.KEYS, ready, Strings.checkKeys,
                 when {
@@ -45,8 +50,7 @@ object Readiness {
             )
         }
 
-        val background = MouseHub.backgroundAllowed()
-        val toggleSet = prefs.toggleKey != KeyEvent.KEYCODE_UNKNOWN
+        val background = status.backgroundAllowed
         return listOf(
             shell,
             keys,
