@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The EVIOCGRAB mode is now called "Direct capture" in the app.
 - UI text moved to string resources.
 - Home, Back and volume keys go through the virtual HID device while it is connected.
 - Back, Home, Recents and screenshot are instant in accessibility mode.

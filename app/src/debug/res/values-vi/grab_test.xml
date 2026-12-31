@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="grab_test_needs">"Hãy bật chế độ EVIOCGRAB và kết nối trước"</string>
+    <string name="grab_test_needs">"Hãy bật chế độ Chặn trực tiếp và kết nối trước"</string>
     <string name="grab_test_up">"Bấm LÊN ngay"</string>
     <string name="grab_test_ok">"Bấm OK ngay"</string>
     <string name="grab_test_back">"Bấm BACK ngay"</string>

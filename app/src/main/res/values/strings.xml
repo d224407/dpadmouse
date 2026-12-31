@@ -105,7 +105,7 @@
     <string name="update_downloading">"Downloading update…"</string>
     <string name="update_failed">"Update failed: %1$s"</string>
     <string name="map_key_first">"Map a key first to choose the remote"</string>
-    <string name="grab_failed">"EVIOCGRAB: %1$s"</string>
+    <string name="grab_failed">"Direct capture: %1$s"</string>
     <string name="key_protected_toast">"%1$s is protected and cannot be used"</string>
     <string name="whitelist_row_name">"Protected keys"</string>
     <string name="whitelist_desc">"Never blocked. Custom keys: %1$d"</string>
@@ -114,7 +114,7 @@
     <string name="mode_row_name">"Operating mode"</string>
     <string name="mode_accessibility">"Accessibility service"</string>
     <string name="skip_btn">"Skip"</string>
-    <string name="grab_not_running">"EVIOCGRAB is not running. Turn mouse mode on to start it"</string>
+    <string name="grab_not_running">"Direct capture is not running. Turn mouse mode on to start it"</string>
     <string name="a11y_enabling_toast">"Enabling accessibility service…"</string>
     <string name="storage_granted">"Granted"</string>
     <string name="storage_not_granted">"Not granted, select to request"</string>
@@ -182,6 +182,7 @@
     <string name="language_system">"Device language"</string>
     <string name="diagnostics_saved">"Saved to Download/dpadmouse-diagnostics.txt"</string>
     <string name="diagnostics_failed">"No report: connect the shell first"</string>
-    <string name="grab_test_row_name">"Test EVIOCGRAB"</string>
+    <string name="grab_test_row_name">"Test Direct capture"</string>
     <string name="grab_test_row_desc">"Press the keys it asks for; results go to the log"</string>
+    <string name="mode_grab">"Direct capture"</string>
 </resources>

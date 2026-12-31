@@ -194,7 +194,7 @@ object Strings {
     val closeBtn get() = s(R.string.close_btn)
     val modeRowName get() = s(R.string.mode_row_name)
     val modeAccessibility get() = s(R.string.mode_accessibility)
-    val modeGrab get() = "EVIOCGRAB"
+    val modeGrab get() = s(R.string.mode_grab)
     val skipBtn get() = s(R.string.skip_btn)
     val grabNotRunning get() = s(R.string.grab_not_running)
     val a11yEnablingToast get() = s(R.string.a11y_enabling_toast)
