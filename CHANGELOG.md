@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- EVIOCGRAB picks up a Bluetooth remote again after it reconnects.
 - EVIOCGRAB failed with "no allowed device found" when a key was learned from Android's virtual keyboard.
 - OK can no longer be mapped as the on/off key, and a key only has one action.
 - Apps no longer receive a key press without its release when mouse mode changes.

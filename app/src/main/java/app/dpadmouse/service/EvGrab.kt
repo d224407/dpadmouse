@@ -1,6 +1,7 @@
 package app.dpadmouse.service
 
 import android.content.Context
+import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
 import app.dpadmouse.DLog
@@ -52,6 +53,15 @@ class EvGrab(
         }
     }
 
+    /** A Bluetooth remote leaves /dev/input while asleep: pick it up again when it reconnects. */
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refresh()
+        override fun onInputDeviceRemoved(deviceId: Int) = Unit
+        override fun onInputDeviceChanged(deviceId: Int) = Unit
+    }
+
+    private val inputManager get() = context.getSystemService(InputManager::class.java)
+
     /** Blocking; call from the io thread. */
     fun start() {
         // Only the remote the user mapped keys on is ever grabbed.
@@ -65,11 +75,13 @@ class EvGrab(
         shell.writeEvGrab("G 1")
         expect("OK", 6)
         main.postDelayed(beat, HEARTBEAT_MS)
+        inputManager?.registerInputDeviceListener(deviceListener, main)
         DLog.i("EVIOCGRAB active")
     }
 
     fun stop() {
         main.removeCallbacks(beat)
+        inputManager?.unregisterInputDeviceListener(deviceListener)
         runCatching { shell.stopEvGrab() }
     }
 
