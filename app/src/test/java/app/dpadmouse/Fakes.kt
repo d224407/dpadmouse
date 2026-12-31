@@ -23,6 +23,7 @@ class FakeSettingsRepository : SettingsRepository {
     override var scrollSpeed = 50
     override var language = "en"
     override var autoUpdate = true
+    override var holdToToggle = false
     override var grabOnly = false
 
     val keys = HashMap<KeySlot, Int>()

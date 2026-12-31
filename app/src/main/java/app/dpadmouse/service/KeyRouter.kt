@@ -1,5 +1,7 @@
 package app.dpadmouse.service
 
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import app.dpadmouse.MouseHub
 import app.dpadmouse.Prefs
@@ -15,6 +17,8 @@ import app.dpadmouse.hid.HidMouse
  * AccessibilityService.onKeyEvent uses to decide whether to swallow a key.
  */
 object KeyRouter {
+    private const val HOLD_MS = 600L
+
     /** Keys whose DOWN was consumed: their repeats and UP belong to us, all others to the app. */
     private val owned = HashSet<Int>()
 
@@ -29,9 +33,28 @@ object KeyRouter {
         return true
     }
 
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private var longFired = false
+    private val longPress = Runnable {
+        longFired = true
+        MouseHub.toggleFromService()
+    }
+
+    private fun onToggleKey(prefs: Prefs, code: Int, down: Boolean, first: Boolean) {
+        if (!prefs.holdToToggle) {
+            if (first) MouseHub.toggleFromService()
+        } else if (down && first) {
+            longFired = false
+            handler.postDelayed(longPress, HOLD_MS)
+        } else if (!down) {
+            handler.removeCallbacks(longPress)
+            if (!longFired) MouseHub.sendKey(code) // short press: give the key back
+        }
+    }
+
     private fun dispatch(prefs: Prefs, code: Int, down: Boolean, first: Boolean): Boolean {
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.toggleKey) {
-            if (first) MouseHub.toggleFromService()
+            onToggleKey(prefs, code, down, first)
             return true
         }
         if (!MouseHub.mouseModeOn) return false

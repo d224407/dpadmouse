@@ -22,6 +22,7 @@ interface SettingsRepository {
     var scrollSpeed: Int
     var language: String
     var autoUpdate: Boolean
+    var holdToToggle: Boolean
 
     /** Changed through [MouseRepository.setGrabOnly], which also switches the running session. */
     val grabOnly: Boolean
@@ -50,6 +51,7 @@ class DefaultSettingsRepository(private val prefs: Prefs) : SettingsRepository {
     override var scrollSpeed by prefs::scrollSpeed
     override var language by prefs::language
     override var autoUpdate by prefs::autoUpdate
+    override var holdToToggle by prefs::holdToToggle
     override val grabOnly get() = prefs.grabOnly
 
     private fun property(slot: KeySlot): KMutableProperty0<Int> = when (slot) {

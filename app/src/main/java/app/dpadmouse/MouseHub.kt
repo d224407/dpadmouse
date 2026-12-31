@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import app.dpadmouse.service.CursorEngine
@@ -110,6 +112,12 @@ object MouseHub {
     @Volatile private var backend: ShellBackend? = null
     @Volatile private var enableAfterConnect = false
     private var lastToggleAt = 0L
+    @Volatile private var replayUntil = 0L
+
+    /** A short press of the on/off key that [sendKey] is giving back to the app. */
+    fun isReplay(event: KeyEvent): Boolean =
+        event.keyCode == prefs.toggleKey && event.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD &&
+            SystemClock.uptimeMillis() < replayUntil
 
     /** Runs system actions (Back, Home, volume...) one after another, off the key-handling thread. */
     private val actionExec = idleExecutor("dpadmouse-action")
@@ -545,6 +553,7 @@ object MouseHub {
     fun sendKey(code: Int) {
         // `input keyevent` starts a process each time, which is slow on TV boxes.
         if (!prefs.grabOnly && MouseAccessibilityService.perform(code)) return
+        if (prefs.holdToToggle && code == prefs.toggleKey) replayUntil = SystemClock.uptimeMillis() + REPLAY_MS
         actionExec.execute {
             val b = backend ?: return@execute
             runCatching { b.exec("input keyevent $code", 5_000) }.onFailure { DLog.w("keyevent $code: ${it.message}") }
@@ -708,6 +717,7 @@ object MouseHub {
         throw IOException("Accessibility service did not start")
     }
 
+    private const val REPLAY_MS = 3_000L
     private const val A11Y_ATTEMPTS = 3
     private const val A11Y_REBIND_GAP_MS = 400L
     private const val A11Y_BIND_TIMEOUT_MS = 3_000L

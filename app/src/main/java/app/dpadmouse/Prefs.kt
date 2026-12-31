@@ -131,6 +131,11 @@ class Prefs(context: Context) {
     /** Press to slow the cursor down for small targets, press again for normal speed. */
     var precisionKey by KeyPref("key_precision")
 
+    /** Toggle mouse mode only by holding the on/off key; a short press still reaches the app. */
+    @Volatile
+    var holdToToggle: Boolean = sp.getBoolean("hold_toggle", false)
+        set(v) { field = v; sp.edit().putBoolean("hold_toggle", v).apply() }
+
     /** Check GitHub for a newer release when the app starts; off = never check and never show updates. */
     var autoUpdate: Boolean
         get() = sp.getBoolean("auto_update", true)

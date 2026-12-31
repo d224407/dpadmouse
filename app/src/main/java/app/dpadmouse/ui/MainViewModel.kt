@@ -191,6 +191,11 @@ class MainViewModel(
         refresh()
     }
 
+    fun toggleHoldToToggle() {
+        settings.holdToToggle = !settings.holdToToggle
+        refresh()
+    }
+
     fun toggleAutoUpdate() {
         updates.setEnabled(!settings.autoUpdate, ::refresh)
         refresh()
