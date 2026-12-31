@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import app.dpadmouse.DebugTools
 import app.dpadmouse.R
 import app.dpadmouse.Strings
+import app.dpadmouse.data.KeySlot
 import kotlinx.coroutines.launch
 
 // ====================================================================== main page
@@ -76,11 +77,11 @@ class MainState(
     val sensitivity: Int,
     val acceleration: Int,
     val scrollSpeed: Int,
-    val toggleDesc: String,
     val whitelistDesc: String,
     val grabOn: Boolean,
     val grabDesc: String,
     val autoUpdate: Boolean,
+    val holdToToggle: Boolean,
     val updateDesc: String?,
     val storageDesc: String?
 )
@@ -97,7 +98,7 @@ class MainActions(
     val onAccelStep: (Int) -> Unit,
     val onScrollSet: (Int) -> Unit,
     val onScrollStep: (Int) -> Unit,
-    val onKeys: () -> Unit,
+    val onHold: () -> Unit,
     val onWhitelist: () -> Unit,
     val onMode: () -> Unit,
     val onAutoUpdate: () -> Unit,
@@ -135,7 +136,6 @@ private fun HeaderBlock(st: MainState, act: MainActions) {
             Text(Strings.appTitle, color = cs.onSurface, fontSize = d.title, fontWeight = FontWeight.Bold)
             Text(st.subtitle, color = cs.onSurfaceVariant, fontSize = d.subtitle, modifier = Modifier.padding(top = 2.dp))
         }
-        ExpressiveButton(Strings.languageButtonLabel, act.onLanguage)
     }
 }
 
@@ -170,7 +170,6 @@ fun MainScreen(
     act: MainActions,
     scroll: ScrollState,
     masterFocus: FocusRequester,
-    keysFocus: FocusRequester,
     setupFocus: FocusRequester,
     logFocus: FocusRequester
 ) {
@@ -186,35 +185,12 @@ fun MainScreen(
                 }
             }
 
-            SectionTitle(Strings.sectionVirtualMouse)
-            SettingsGroup(
-                { c ->
+            Column(Modifier.padding(top = 20.dp)) {
+                SettingsGroup({ c ->
                     SettingRow(Strings.mouseModeRow, c, desc = st.masterDesc, active = st.on, focusRequester = masterFocus,
                         onClick = act.onMaster, trailing = { SwitchTrailing(st.on) })
-                },
-                { c ->
-                    SliderRow(Strings.sensitivityRowName, c, st.sensitivity, 1, act.onSensSet, act.onSensStep)
-                },
-                { c -> SliderRow(Strings.accelerationRowName, c, st.acceleration, 0, act.onAccelSet, act.onAccelStep) },
-                { c -> SliderRow(Strings.scrollSpeedRowName, c, st.scrollSpeed, 1, act.onScrollSet, act.onScrollStep) },
-                { c ->
-                    SettingRow(Strings.mapKeysRowName, c, desc = st.toggleDesc, focusRequester = keysFocus, onClick = act.onKeys,
-                        trailing = { Chevron() })
-                }
-            )
-
-            SectionTitle(Strings.sectionAdvanced)
-            SettingsGroup(
-                { c ->
-                    SettingRow(Strings.modeRowName, c, desc = st.grabDesc, onClick = act.onMode,
-                        trailing = { ValueChip(if (st.grabOn) Strings.modeGrab else Strings.modeAccessibility) })
-                },
-                { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) },
-                { c ->
-                    SettingRow(Strings.autoUpdateRowName, c, desc = Strings.autoUpdateRowDesc, onClick = act.onAutoUpdate,
-                        trailing = { SwitchTrailing(st.autoUpdate) })
-                }
-            )
+                })
+            }
 
             SectionTitle(st.checksTitle)
             val rows = st.checks.mapIndexed<CheckUi, @Composable (Corners) -> Unit> { i, ch ->
@@ -227,6 +203,13 @@ fun MainScreen(
                     trailing = { Chevron() })
             }
             SettingsGroupOf(rows)
+
+            SectionTitle(Strings.sectionCursor)
+            SettingsGroup(
+                { c -> SliderRow(Strings.sensitivityRowName, c, st.sensitivity, 1, act.onSensSet, act.onSensStep) },
+                { c -> SliderRow(Strings.accelerationRowName, c, st.acceleration, 0, act.onAccelSet, act.onAccelStep) },
+                { c -> SliderRow(Strings.scrollSpeedRowName, c, st.scrollSpeed, 1, act.onScrollSet, act.onScrollStep) }
+            )
 
             if (DebugTools.ENABLED) {
                 SectionTitle(Strings.sectionDebug)
@@ -244,6 +227,37 @@ fun MainScreen(
     }
 }
 
+// ====================================================================== settings tab
+
+@Composable
+fun SettingsScreen(st: MainState, act: MainActions, scroll: ScrollState, firstFocus: FocusRequester) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxHeight().widthIn(max = LocalDimens.current.contentMax).verticalScroll(scroll).padding(horizontal = 8.dp)) {
+            SectionTitle(Strings.sectionAdvanced)
+            SettingsGroup(
+                { c ->
+                    SettingRow(Strings.modeRowName, c, desc = st.grabDesc, focusRequester = firstFocus, onClick = act.onMode,
+                        trailing = { ValueChip(if (st.grabOn) Strings.modeGrab else Strings.modeAccessibility) })
+                },
+                { c ->
+                    SettingRow(Strings.holdRowName, c, desc = Strings.holdRowDesc, onClick = act.onHold,
+                        trailing = { SwitchTrailing(st.holdToToggle) })
+                },
+                { c -> SettingRow(Strings.whitelistRowName, c, desc = st.whitelistDesc, enabled = st.grabOn, onClick = act.onWhitelist) }
+            )
+            SectionTitle(Strings.sectionApp)
+            SettingsGroup(
+                { c -> SettingRow(Strings.languageButtonLabel, c, onClick = act.onLanguage, trailing = { Chevron() }) },
+                { c ->
+                    SettingRow(Strings.autoUpdateRowName, c, desc = Strings.autoUpdateRowDesc, onClick = act.onAutoUpdate,
+                        trailing = { SwitchTrailing(st.autoUpdate) })
+                }
+            )
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
 // ====================================================================== "Map keys" page
 
 class KeySlotUi(val title: String, val desc: String, val keyName: String)
@@ -253,23 +267,27 @@ fun KeysScreen(
     slots: List<KeySlotUi>,
     scroll: ScrollState,
     firstFocus: FocusRequester,
-    onBack: () -> Unit,
     onLearn: (Int) -> Unit,
     onClear: (Int) -> Unit,
     onReset: () -> Unit
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.fillMaxHeight().widthIn(max = LocalDimens.current.contentMax)) {
-        PageHeader(Strings.mapKeysTitle, onBack)
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)) {
-            SettingsGroupOf(slots.mapIndexed<KeySlotUi, @Composable (Corners) -> Unit> { i, s ->
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 8.dp, end = 8.dp, bottom = 32.dp)) {
+            val rows = slots.mapIndexed<KeySlotUi, @Composable (Corners) -> Unit> { i, slot ->
                 { c ->
                     // Hold OK on a row to clear its key (the learn dialog captures every other key).
-                    SettingRow(s.title, c, desc = s.desc, focusRequester = if (i == 0) firstFocus else null,
+                    SettingRow(slot.title, c, desc = slot.desc, focusRequester = if (i == 0) firstFocus else null,
                         onClick = { onLearn(i) }, onLongClick = { onClear(i) },
-                        trailing = { ValueChip(s.keyName) })
+                        trailing = { ValueChip(slot.keyName) })
                 }
-            })
+            }
+            // KeySlot order: mouse actions first, system actions from BACK on.
+            val mouseCount = KeySlot.BACK.ordinal
+            SectionTitle(Strings.sectionMouseKeys)
+            SettingsGroupOf(rows.take(mouseCount))
+            SectionTitle(Strings.sectionSystemKeys)
+            SettingsGroupOf(rows.drop(mouseCount))
             Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 ExpressiveButton(Strings.resetDefaultsBtn, onReset, Modifier.weight(1f))
             }

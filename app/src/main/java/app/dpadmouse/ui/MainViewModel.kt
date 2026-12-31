@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class Page { MAIN, SETUP, KEYS, LOG }
+enum class Page { MAIN, SETUP, KEYS, SETTINGS, LOG }
 
 enum class InputField { PAIR_CODE, PAIR_PORT, HOST, PORT }
 
@@ -103,6 +103,11 @@ class MainViewModel(
     }
 
     fun openKeys() = open(Page.KEYS)
+
+    fun selectTab(page: Page) {
+        backStack = if (page == Page.MAIN) listOf(Page.MAIN) else listOf(Page.MAIN, page)
+        refresh()
+    }
 
     fun openLog() = open(Page.LOG)
 
@@ -509,7 +514,6 @@ class MainViewModel(
             sensitivity = settings.sensitivity,
             acceleration = settings.acceleration,
             scrollSpeed = settings.scrollSpeed,
-            toggleDesc = Strings.toggleDesc(keyName(settings.key(KeySlot.TOGGLE))),
             whitelistDesc = Strings.whitelistDesc(settings.whitelist().size),
             grabOn = settings.grabOnly,
             grabDesc = when {
@@ -518,6 +522,7 @@ class MainViewModel(
                 else -> Strings.grabNotRunning
             },
             autoUpdate = settings.autoUpdate,
+            holdToToggle = settings.holdToToggle,
             updateDesc = updates.pendingVersion()?.let { Strings.updateMessage(it) },
             storageDesc = storage?.let { if (it) Strings.storageGranted else Strings.storageNotGranted }
         )
