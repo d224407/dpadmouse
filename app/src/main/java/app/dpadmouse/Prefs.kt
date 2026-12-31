@@ -128,6 +128,9 @@ class Prefs(context: Context) {
     /** Press once to hold the left button (drag), press again to let go. */
     var dragLockKey by KeyPref("key_drag_lock")
 
+    /** Press to slow the cursor down for small targets, press again for normal speed. */
+    var precisionKey by KeyPref("key_precision")
+
     /** Check GitHub for a newer release when the app starts; off = never check and never show updates. */
     var autoUpdate: Boolean
         get() = sp.getBoolean("auto_update", true)
@@ -229,6 +232,7 @@ class Prefs(context: Context) {
         volumeDownKey = KeyEvent.KEYCODE_UNKNOWN
         screenshotKey = KeyEvent.KEYCODE_UNKNOWN
         dragLockKey = KeyEvent.KEYCODE_UNKNOWN
+        precisionKey = KeyEvent.KEYCODE_UNKNOWN
     }
 
     companion object {

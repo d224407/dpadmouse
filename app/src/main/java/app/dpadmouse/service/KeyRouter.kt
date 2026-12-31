@@ -90,6 +90,10 @@ object KeyRouter {
             if (down && first) engine.toggleHold(HidMouse.BTN_LEFT)
             return true
         }
+        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.precisionKey) {
+            if (down && first) engine.togglePrecision()
+            return true
+        }
         // While the mouse is on, the OK key must never reach the app: it would activate the focused item
         // (where the D-pad stopped) on top of the click at the cursor.
         return isConfirmKey(code)

@@ -575,6 +575,7 @@ class MainViewModel(
         KeySlot.SCROLL_LEFT -> Strings.slotScrollLeftTitle to Strings.slotScrollLeftDesc
         KeySlot.SCROLL_RIGHT -> Strings.slotScrollRightTitle to Strings.slotScrollRightDesc
         KeySlot.DRAG_LOCK -> Strings.slotDragLockTitle to Strings.slotDragLockDesc
+        KeySlot.PRECISION -> Strings.slotPrecisionTitle to Strings.slotPrecisionDesc
         KeySlot.BACK -> Strings.slotBackTitle to Strings.slotBackDesc
         KeySlot.HOME -> Strings.slotHomeTitle to Strings.slotHomeDesc
         KeySlot.RECENTS -> Strings.slotRecentsTitle to Strings.slotRecentsDesc

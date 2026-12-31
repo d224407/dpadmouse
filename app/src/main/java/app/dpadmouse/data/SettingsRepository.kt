@@ -7,7 +7,7 @@ import kotlin.reflect.KMutableProperty0
 /** A remappable action; the order is the order of the key list. */
 enum class KeySlot {
     TOGGLE, LEFT_CLICK, RIGHT_CLICK, MIDDLE_CLICK, SCROLL_UP, SCROLL_DOWN, SCROLL_LEFT, SCROLL_RIGHT,
-    DRAG_LOCK, BACK, HOME, RECENTS, VOLUME_UP, VOLUME_DOWN, SCREENSHOT
+    DRAG_LOCK, PRECISION, BACK, HOME, RECENTS, VOLUME_UP, VOLUME_DOWN, SCREENSHOT
 }
 
 interface SettingsRepository {
@@ -62,6 +62,7 @@ class DefaultSettingsRepository(private val prefs: Prefs) : SettingsRepository {
         KeySlot.SCROLL_LEFT -> prefs::scrollLeftKey
         KeySlot.SCROLL_RIGHT -> prefs::scrollRightKey
         KeySlot.DRAG_LOCK -> prefs::dragLockKey
+        KeySlot.PRECISION -> prefs::precisionKey
         KeySlot.BACK -> prefs::backKey
         KeySlot.HOME -> prefs::homeKey
         KeySlot.RECENTS -> prefs::recentsKey

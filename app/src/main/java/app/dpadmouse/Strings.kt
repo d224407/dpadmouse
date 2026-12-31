@@ -203,6 +203,8 @@ object Strings {
     val slotDragLockDesc get() = t("Press to hold the left button, press again to release", "Bấm để giữ chuột trái, bấm lại để thả")
     val autoUpdateRowName get() = t("Check for updates on start", "Kiểm tra cập nhật khi mở app")
     val autoUpdateRowDesc get() = t("Off: never checks and never shows updates", "Tắt: không kiểm tra và không hiện cập nhật")
+    val slotPrecisionTitle get() = t("Slow cursor", "Con trỏ chậm")
+    val slotPrecisionDesc get() = t("Press for small targets, press again for normal speed", "Bấm để chọn mục nhỏ, bấm lại để về tốc độ thường")
     val slotScrollRightDesc get() = t("Horizontal scroll. Unset by default", "Cuộn ngang. Mặc định để trống")
     val resetDefaultsBtn get() = t("Restore defaults", "Khôi phục mặc định")
     fun keyClearedToast(title: String) = t("$title: key cleared", "$title: đã xoá phím")
