@@ -21,7 +21,7 @@ Turns the D-pad of a TV remote or controller into a mouse on Android TV and Andr
   - EVIOCGRAB helper: no accessibility service, only the mouse keys are blocked and everything else passes through.
 - Protected keys (power, home, back, volume and your own list) are never blocked.
 - Mouse mode resumes on launch; the shell session is released when idle and reconnects on demand.
-- English and Vietnamese interface.
+- English and Vietnamese interface, following the device language by default.
 - Update check through GitHub Releases.
 
 ## Requirements

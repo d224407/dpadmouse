@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- "Device language" option, now the default when no language was picked.
 - Home, Keys and Settings tabs (navigation rail on TV and tablets, bar on phones).
 - Slow cursor key.
 - Optional hold-to-toggle for the on/off key.
@@ -17,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- UI text moved to string resources.
+- Home, Back and volume keys go through the virtual HID device while it is connected.
 - Back, Home, Recents and screenshot are instant in accessibility mode.
 - License changed from Apache 2.0 to GPL 3.0.
 - Removed the on-screen note on the key mapping page.
