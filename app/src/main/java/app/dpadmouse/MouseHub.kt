@@ -543,6 +543,8 @@ object MouseHub {
 
     /** Sends an Android key (Back, Home, volume...) to the system through the shell. */
     fun sendKey(code: Int) {
+        // `input keyevent` starts a process each time, which is slow on TV boxes.
+        if (!prefs.grabOnly && MouseAccessibilityService.perform(code)) return
         actionExec.execute {
             val b = backend ?: return@execute
             runCatching { b.exec("input keyevent $code", 5_000) }.onFailure { DLog.w("keyevent $code: ${it.message}") }
