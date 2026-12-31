@@ -10,6 +10,7 @@ import app.dpadmouse.shell.ShellBackend
 import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -33,11 +34,17 @@ class EvGrab(
     private var sentProtect: List<Int>? = null
     private var sentDevices: List<String>? = null
 
+    /** Own thread: a long command on [io] must not starve the helper's watchdog. */
+    private val pulse = ThreadPoolExecutor(0, 1, 10L, TimeUnit.SECONDS, LinkedBlockingQueue<Runnable>())
+
+    @Synchronized
+    private fun ping() = shell.writeEvGrab("P")
+
     /** Keeps the helper's fail-open watchdog fed; a dead helper is noticed here. */
     private val beat = object : Runnable {
         override fun run() {
-            io.execute {
-                runCatching { shell.writeEvGrab("P") }.onFailure {
+            pulse.execute {
+                runCatching { ping() }.onFailure {
                     main.post { onLost() }
                 }
             }

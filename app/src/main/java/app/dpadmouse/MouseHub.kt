@@ -289,12 +289,14 @@ object MouseHub {
         if (prefs.method == method) return
         prefs.method = method
         prefs.wasMouseOn = false
-        if (state == State.CONNECTING) return
-        state = State.DISCONNECTED
+        // A running connect finishes first on [io]; its session is then dropped by the block below.
+        val busy = state == State.CONNECTING
+        if (!busy) state = State.DISCONNECTED
         lastError = null
         needsPairing = false
         io.execute {
             teardown()
+            if (busy) state = State.DISCONNECTED
             notifyChanged()
         }
         notifyChanged()
