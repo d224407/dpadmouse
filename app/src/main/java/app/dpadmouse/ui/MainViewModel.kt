@@ -344,6 +344,18 @@ class MainViewModel(
             show(Strings.keyProtectedToast(keyName(keyCode)))
             return
         }
+        // The on/off key is captured even while the mouse is off: OK there would lock the whole device.
+        if (slot == KeySlot.TOGGLE && keyCode in CONFIRM_KEYS) {
+            show(Strings.toggleCannotBeOk)
+            return
+        }
+        if (slot != KeySlot.TOGGLE && keyCode == settings.key(KeySlot.TOGGLE)) {
+            show(Strings.keyUsedByToggle(keyName(keyCode)))
+            return
+        }
+        // One key, one action: the router would silently ignore the second one.
+        KeySlot.entries.filter { it != slot && settings.key(it) == keyCode }
+            .forEach { settings.setKey(it, KeyEvent.KEYCODE_UNKNOWN) }
         settings.setKey(slot, keyCode)
         settings.learnScan(scanCode, keyCode)
         // The remote this key came from is the only device EVIOCGRAB may grab.
@@ -575,6 +587,8 @@ class MainViewModel(
         if (code == KeyEvent.KEYCODE_UNKNOWN) Strings.notUsedKeyName else androidKeyName(code)
 
     companion object {
+        private val CONFIRM_KEYS =
+            intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 MainViewModel(

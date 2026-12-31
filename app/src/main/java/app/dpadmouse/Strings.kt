@@ -170,6 +170,8 @@ object Strings {
 
     // --- Map keys page
     val mapKeysTitle get() = t("Map keys", "Gán phím")
+    val toggleCannotBeOk get() = t("OK cannot be the on/off key", "Không thể dùng OK làm phím bật/tắt")
+    fun keyUsedByToggle(key: String) = t("$key is the on/off key", "$key đang là phím bật/tắt")
     val slotToggleTitle get() = t("Mouse on/off", "Bật / tắt chuột")
     val slotToggleDesc get() = t("Always captured, even while the mouse is off", "Luôn được bắt, kể cả khi chuột đang tắt")
     val slotLeftClickTitle get() = t("Left click", "Click trái")

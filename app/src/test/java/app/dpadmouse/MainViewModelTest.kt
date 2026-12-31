@@ -86,4 +86,18 @@ class MainViewModelTest {
         viewModel().learnKey(KeySlot.LEFT_CLICK, 4, 158, null)
         assertEquals(0, settings.key(KeySlot.LEFT_CLICK))
     }
+
+    @Test
+    fun okCannotBeTheOnOffKey() {
+        viewModel().learnKey(KeySlot.TOGGLE, 23, 353, null)
+        assertEquals(0, settings.key(KeySlot.TOGGLE))
+    }
+
+    @Test
+    fun aKeyMovesToItsNewAction() {
+        settings.setKey(KeySlot.LEFT_CLICK, 23)
+        viewModel().learnKey(KeySlot.RIGHT_CLICK, 23, 353, null)
+        assertEquals(0, settings.key(KeySlot.LEFT_CLICK))
+        assertEquals(23, settings.key(KeySlot.RIGHT_CLICK))
+    }
 }

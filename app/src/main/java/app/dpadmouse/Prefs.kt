@@ -155,6 +155,15 @@ class Prefs(context: Context) {
     // Scan codes learned while mapping keys ("scan:keycode,..."): exact for remotes with custom key layouts.
     @Volatile private var scans: String = sp.getString("scans", "") ?: ""
 
+    init {
+        // Older builds allowed OK as the on/off key, which leaves the device without OK.
+        if (toggleKey == KeyEvent.KEYCODE_DPAD_CENTER || toggleKey == KeyEvent.KEYCODE_ENTER ||
+            toggleKey == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            toggleKey = DEF_TOGGLE
+        }
+    }
+
     fun learnedScans(): Map<Int, Int> = scans.split(',').mapNotNull {
         val p = it.split(':')
         val s = p.getOrNull(0)?.toIntOrNull()
