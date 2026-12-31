@@ -339,9 +339,9 @@ fun LogScreen(
 
     Column(Modifier.fillMaxSize()) {
         PageHeader(Strings.logTitle, onBack) {
-            IconBtn(R.drawable.ic_save, onSave)
-            IconBtn(R.drawable.ic_copy, onCopy)
-            IconBtn(R.drawable.ic_delete, onClear)
+            IconBtn(R.drawable.ic_save, Strings.saveLabel, onSave)
+            IconBtn(R.drawable.ic_copy, Strings.copyLabel, onCopy)
+            IconBtn(R.drawable.ic_delete, Strings.clearLabel, onClear)
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 14.dp),

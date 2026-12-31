@@ -94,7 +94,6 @@ object Strings {
     val grantPermission get() = t("Grant permission", "Cấp quyền")
 
     // --- Virtual mouse section
-    val sectionVirtualMouse get() = t("Virtual mouse", "Chuột ảo")
     val mouseModeRow get() = t("Mouse mode", "Chế độ chuột")
     val subtitleOn get() = t("Mouse mode is ON", "Chế độ chuột đang BẬT")
     val subtitleOff get() = t("Cursor moves with controller keys", "Con trỏ chuột bằng phím điều khiển")
@@ -162,7 +161,6 @@ object Strings {
     val skipBtn get() = t("Skip", "Bỏ qua")
     val grabNotRunning get() = t("EVIOCGRAB is not running. Turn mouse mode on to start it", "EVIOCGRAB chưa chạy. Bật chế độ chuột để khởi động")
     val a11yEnablingToast get() = t("Enabling accessibility service…", "Đang bật dịch vụ trợ năng…")
-    fun toggleDesc(keyName: String) = t("On/off key: $keyName", "Bật/tắt: $keyName")
     val storageGranted get() = t("Granted", "Đã cấp")
     val storageNotGranted get() = t("Not granted, select to request", "Chưa cấp, chọn để xin quyền")
     val diagnosePrefix get() = t("Diagnosis:\n", "Chẩn đoán:\n")
@@ -174,6 +172,10 @@ object Strings {
     fun keyUsedByToggle(key: String) = t("$key is the on/off key", "$key đang là phím bật/tắt")
     val holdRowName get() = t("Hold to toggle", "Giữ để bật/tắt")
     val holdRowDesc get() = t("A short press of the on/off key works as usual", "Bấm ngắn phím bật/tắt vẫn dùng như thường")
+    val backLabel get() = t("Back", "Quay lại")
+    val saveLabel get() = t("Save log", "Lưu nhật ký")
+    val copyLabel get() = t("Copy log", "Sao chép nhật ký")
+    val clearLabel get() = t("Clear log", "Xoá nhật ký")
     val tabHome get() = t("Home", "Trang chính")
     val tabKeys get() = t("Keys", "Gán phím")
     val tabSettings get() = t("Settings", "Cài đặt")
