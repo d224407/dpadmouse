@@ -39,8 +39,8 @@ object GrabTest {
         var failed = 0
         GrabCheck.Step.entries.forEach { step ->
             setMouse(step.mouseOn)
-            show(context, context.getString(prompt(step)))
             val names = GrabCheck.deviceNames(MouseHub.execSync("getevent -p | grep -E 'add device|name:'"))
+            show(context, context.getString(prompt(step))) // last, so the capture starts right away
             val size = if (Process.is64Bit()) 24 else 16
             val events = decode(MouseHub.execSync(CAPTURE), names, size)
             val ok = GrabCheck.passes(step, events)
