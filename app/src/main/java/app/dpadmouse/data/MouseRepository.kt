@@ -142,10 +142,12 @@ class DefaultMouseRepository(private val context: Context) : MouseRepository {
         val app = "app=${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})\n" +
             "device=${Build.MANUFACTURER} ${Build.MODEL}, API ${Build.VERSION.SDK_INT}\n" +
             "method=${prefs.method} grabOnly=${prefs.grabOnly} toggleKey=${prefs.toggleKey}\n" +
-            "grabDevices=${prefs.grabDevices().joinToString()}\n"
+            "grabDevices=${prefs.grabDevices().joinToString()}\n" +
+            "${MouseHub.grabReport}\n"
         val header = Base64.encodeToString(app.toByteArray(), Base64.NO_WRAP)
         val cmd = "{ echo $header | base64 -d; id; ls -l /dev/uhid /dev/uinput /dev/input; " +
             "getevent -p | grep -E 'add device|name:'; " +
+            "ps -A -o ARGS | grep '[e]vgrab'; " +
             "dumpsys input | grep -E '^    -?[0-9]+: |Identifier:'; " +
             "settings get secure enabled_accessibility_services; } > $REPORT 2>&1; test -s $REPORT && echo OK"
         MouseHub.execOnce(cmd) { r ->

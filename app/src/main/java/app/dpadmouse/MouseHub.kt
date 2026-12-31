@@ -401,6 +401,11 @@ object MouseHub {
         runCatching { appContext.stopService(Intent(appContext, KeepAliveService::class.java)) }
     }
 
+    @Volatile private var grabError: String? = null
+
+    /** Helper state for the diagnostics report. */
+    val grabReport: String get() = "grab running=${grab != null} lastError=${grabError ?: "none"}"
+
     /** Starts the EVIOCGRAB helper. Never fatal: the ADB connection and the virtual mouse stay up if it fails. */
     private fun startGrab(b: ShellBackend) {
         if (grab != null) return
@@ -408,12 +413,15 @@ object MouseHub {
         try {
             g.start()
             grab = g
+            grabError = null
         } catch (e: EvGrab.NoRemote) {
             g.stop()
+            grabError = "no remote selected"
             toast(Strings.mapKeyFirst)
         } catch (t: Throwable) {
             g.stop()
-            DLog.w("EVIOCGRAB failed: ${t.message}")
+            grabError = t.message ?: t.javaClass.simpleName
+            DLog.w("EVIOCGRAB failed: $grabError")
             toast(Strings.grabFailed(t.message ?: t.javaClass.simpleName))
         }
         notifyChanged()
@@ -421,6 +429,7 @@ object MouseHub {
 
     private fun onGrabLost() {
         if (grab == null) return
+        grabError = "helper stopped"
         grab?.stop()
         grab = null
         toast(Strings.grabFailed("helper stopped"))
