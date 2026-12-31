@@ -15,7 +15,21 @@ import app.dpadmouse.hid.HidMouse
  * AccessibilityService.onKeyEvent uses to decide whether to swallow a key.
  */
 object KeyRouter {
+    /** Keys whose DOWN was consumed: their repeats and UP belong to us, all others to the app. */
+    private val owned = HashSet<Int>()
+
     fun handle(prefs: Prefs, code: Int, down: Boolean, first: Boolean): Boolean {
+        if (down && first) {
+            val consumed = dispatch(prefs, code, down = true, first = true)
+            if (consumed) owned.add(code) else owned.remove(code)
+            return consumed
+        }
+        if (if (down) code !in owned else !owned.remove(code)) return false
+        dispatch(prefs, code, down, first = false)
+        return true
+    }
+
+    private fun dispatch(prefs: Prefs, code: Int, down: Boolean, first: Boolean): Boolean {
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.toggleKey) {
             if (first) MouseHub.toggleFromService()
             return true
@@ -52,19 +66,19 @@ object KeyRouter {
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollUpKey) {
-            engine.setScroll(if (down) 1 else 0)
+            if (down) engine.setScroll(1) else engine.stopScroll(1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollDownKey) {
-            engine.setScroll(if (down) -1 else 0)
+            if (down) engine.setScroll(-1) else engine.stopScroll(-1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollLeftKey) {
-            engine.setPan(if (down) -1 else 0)
+            if (down) engine.setPan(-1) else engine.stopPan(-1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollRightKey) {
-            engine.setPan(if (down) 1 else 0)
+            if (down) engine.setPan(1) else engine.stopPan(1)
             return true
         }
         val system = systemKey(prefs, code)

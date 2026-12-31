@@ -89,6 +89,11 @@ class CursorEngine(
         }
     }
 
+    /** Stops only if [dir] is still the active one, so releasing the opposite key changes nothing. */
+    fun stopScroll(dir: Int) = handler.post { if (scrollDir == dir) scrollDir = 0 }
+
+    fun stopPan(dir: Int) = handler.post { if (panDir == dir) panDir = 0 }
+
     fun releaseAll() = handler.post {
         held = 0
         stopMotion()
