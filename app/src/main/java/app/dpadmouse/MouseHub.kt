@@ -15,6 +15,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
+import app.dpadmouse.hid.HidMouse
 import app.dpadmouse.service.CursorEngine
 import app.dpadmouse.service.EvGrab
 import app.dpadmouse.service.KeepAliveService
@@ -554,6 +555,12 @@ object MouseHub {
         // `input keyevent` starts a process each time, which is slow on TV boxes.
         if (!prefs.grabOnly && MouseAccessibilityService.perform(code)) return
         if (prefs.holdToToggle && code == prefs.toggleKey) replayUntil = SystemClock.uptimeMillis() + REPLAY_MS
+        val usage = HidMouse.consumerUsage(code)
+        val device = engine
+        if (usage != null && device != null) {
+            device.consumer(usage)
+            return
+        }
         actionExec.execute {
             val b = backend ?: return@execute
             runCatching { b.exec("input keyevent $code", 5_000) }.onFailure { DLog.w("keyevent $code: ${it.message}") }

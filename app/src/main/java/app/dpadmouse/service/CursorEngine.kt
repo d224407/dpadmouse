@@ -71,6 +71,9 @@ class CursorEngine(
 
     fun togglePrecision() = handler.post { precise = !precise }
 
+    /** Sends a consumer-control key (see [HidMouse.consumerUsage]) through the virtual device. */
+    fun consumer(usage: Int) = handler.post { write(HidMouse.consumerLine(usage)) }
+
     /** dir: 1 = scroll up, -1 = scroll down, 0 = stop. */
     fun setScroll(dir: Int) = handler.post {
         val was = scrollDir
@@ -229,8 +232,11 @@ class CursorEngine(
     }
 
     private fun report(b: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
+        write(HidMouse.reportLine(b or locked, dx, dy, wheel, pan))
+    }
+
+    private fun write(line: String) {
         if (failed) return
-        val line = HidMouse.reportLine(b or locked, dx, dy, wheel, pan)
         DLog.v("report $line")
         try {
             backend.writeHid(line)
