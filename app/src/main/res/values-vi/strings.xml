@@ -182,4 +182,6 @@
     <string name="language_system">"Ngôn ngữ thiết bị"</string>
     <string name="diagnostics_saved">"Đã lưu vào Download/dpadmouse-diagnostics.txt"</string>
     <string name="diagnostics_failed">"Chưa tạo được báo cáo: hãy kết nối shell trước"</string>
+    <string name="grab_test_row_name">"Kiểm tra EVIOCGRAB"</string>
+    <string name="grab_test_row_desc">"Bấm phím theo hướng dẫn, kết quả ghi vào Log"</string>
 </resources>

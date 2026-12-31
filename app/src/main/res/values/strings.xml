@@ -182,4 +182,6 @@
     <string name="language_system">"Device language"</string>
     <string name="diagnostics_saved">"Saved to Download/dpadmouse-diagnostics.txt"</string>
     <string name="diagnostics_failed">"No report: connect the shell first"</string>
+    <string name="grab_test_row_name">"Test EVIOCGRAB"</string>
+    <string name="grab_test_row_desc">"Press the keys it asks for; results go to the log"</string>
 </resources>

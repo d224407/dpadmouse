@@ -327,6 +327,7 @@ class MainActivity : ComponentActivity() {
             onNudgeDown = { viewModel.nudge(0, 120) },
             onTestClick = { viewModel.testClick() },
             onDiagnose = { viewModel.diagnose() },
+            onGrabTest = { DebugTools.grabTest(this) },
             onStorage = { DebugTools.requestStorageAccess(this) }
         )
     }

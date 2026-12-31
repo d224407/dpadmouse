@@ -57,6 +57,8 @@ object DebugTools {
         }
     }
 
+    fun grabTest(context: Context) = GrabTest.start(context.applicationContext)
+
     /** Writes logs to /sdcard/Dpad/dpad-log-<time>.txt. [done] runs on the main thread with the path or an error. */
     fun saveLog(context: Context, text: String, done: (String) -> Unit) {
         val path = "$DIR/dpad-log-" +

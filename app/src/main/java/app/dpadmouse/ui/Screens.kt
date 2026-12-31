@@ -107,6 +107,7 @@ class MainActions(
     val onNudgeDown: () -> Unit,
     val onTestClick: () -> Unit,
     val onDiagnose: () -> Unit,
+    val onGrabTest: () -> Unit,
     val onStorage: () -> Unit
 )
 
@@ -215,6 +216,7 @@ fun MainScreen(
                 SectionTitle(Strings.sectionDebug)
                 SettingsGroup(
                     { c -> SettingRow(Strings.openLogRowName, c, desc = Strings.openLogRowDesc, focusRequester = logFocus, onClick = act.onOpenLog) },
+                    { c -> SettingRow(Strings.grabTestRowName, c, desc = Strings.grabTestRowDesc, onClick = act.onGrabTest) },
                     { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
                     { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
                     { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
