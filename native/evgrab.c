@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <time.h>
@@ -243,7 +244,7 @@ static void add_dev(const char *path) {
     ioctl(fd, EVIOCGNAME(sizeof d->name - 1), d->name);
     struct input_id id;
     unsigned char ev[NBYTES(EV_MAX)] = {0};
-    if (!allowed(d->name) || !strncmp(d->name, "dpadmouse", 9) ||
+    if (!allowed(d->name) || !strncasecmp(d->name, "dpadmouse", 9) ||
         ioctl(fd, EVIOCGID, &id) < 0 || id.bustype == BUS_VIRTUAL ||
         ioctl(fd, EVIOCGBIT(0, sizeof ev), ev) < 0 || !tbit(ev, EV_KEY)) {
         close(fd);

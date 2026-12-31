@@ -11,6 +11,7 @@ import app.dpadmouse.MouseHub
 import app.dpadmouse.Prefs
 import app.dpadmouse.Readiness
 import app.dpadmouse.Strings
+import app.dpadmouse.service.RemoteDevices
 import app.dpadmouse.data.DefaultLogRepository
 import app.dpadmouse.data.DefaultMouseRepository
 import app.dpadmouse.data.DefaultSettingsRepository
@@ -369,7 +370,7 @@ class MainViewModel(
         settings.setKey(slot, keyCode)
         settings.learnScan(scanCode, keyCode)
         // The remote this key came from is the only device EVIOCGRAB may grab.
-        deviceName?.removePrefix("dpadmouse-")?.let { settings.addGrabDevice(it) }
+        deviceName?.removePrefix("dpadmouse-")?.takeIf(RemoteDevices::isUsable)?.let { settings.addGrabDevice(it) }
         dialog = null
         refresh()
     }

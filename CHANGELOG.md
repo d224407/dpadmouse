@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- EVIOCGRAB failed with "no allowed device found" when a key was learned from Android's virtual keyboard.
 - OK can no longer be mapped as the on/off key, and a key only has one action.
 - Apps no longer receive a key press without its release when mouse mode changes.
 - Releasing one scroll key no longer stops scrolling in the opposite direction.

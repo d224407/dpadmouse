@@ -55,7 +55,9 @@ class EvGrab(
     /** Blocking; call from the io thread. */
     fun start() {
         // Only the remote the user mapped keys on is ever grabbed.
-        if (MouseHub.prefs.grabDevices().isEmpty()) throw NoRemote()
+        val devices = grabList()
+        if (devices.isEmpty()) throw NoRemote()
+        DLog.i("evgrab devices: ${devices.joinToString()}")
         val remote = HelperInstaller.install(context, shell, "evgrab")
         shell.startEvGrab("exec $remote") { onLine(it) }
         expect("READY")
@@ -76,12 +78,14 @@ class EvGrab(
         io.execute { runCatching { pushConfig() }.onFailure { DLog.w("evgrab refresh: ${it.message}") } }
     }
 
+    private fun grabList() = MouseHub.prefs.let { RemoteDevices.resolve(it.grabDevices(), it.toggleKey) }
+
     @Synchronized
     private fun pushConfig() {
         val prefs = MouseHub.prefs
         val plan = ScanMap.build(prefs, MouseHub.mouseModeOn, MouseHub.learningKeys)
         scanToKey = plan.map
-        val devices = prefs.grabDevices().sorted()
+        val devices = grabList()
         if (devices != sentDevices) {
             shell.writeEvGrab("DC")
             devices.forEach { shell.writeEvGrab("D $it") }
