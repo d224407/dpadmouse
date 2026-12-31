@@ -72,9 +72,9 @@ class Prefs(context: Context) {
             sp.edit().putInt("sensitivity", n).apply()
         }
 
-    /** UI language: "en" or "vi". */
+    /** UI language: "system", "en" or "vi". */
     var language: String
-        get() = sp.getString("language", "en") ?: "en"
+        get() = sp.getString("language", Strings.SYSTEM) ?: Strings.SYSTEM
         set(v) = sp.edit().putString("language", v).apply()
 
     /** Whether mouse mode was on the last time the app ran; used to resume it automatically on launch. */
@@ -128,6 +128,14 @@ class Prefs(context: Context) {
     /** Press once to hold the left button (drag), press again to let go. */
     var dragLockKey by KeyPref("key_drag_lock")
 
+    /** Press to slow the cursor down for small targets, press again for normal speed. */
+    var precisionKey by KeyPref("key_precision")
+
+    /** Toggle mouse mode only by holding the on/off key; a short press still reaches the app. */
+    @Volatile
+    var holdToToggle: Boolean = sp.getBoolean("hold_toggle", false)
+        set(v) { field = v; sp.edit().putBoolean("hold_toggle", v).apply() }
+
     /** Check GitHub for a newer release when the app starts; off = never check and never show updates. */
     var autoUpdate: Boolean
         get() = sp.getBoolean("auto_update", true)
@@ -154,6 +162,15 @@ class Prefs(context: Context) {
 
     // Scan codes learned while mapping keys ("scan:keycode,..."): exact for remotes with custom key layouts.
     @Volatile private var scans: String = sp.getString("scans", "") ?: ""
+
+    init {
+        // Older builds allowed OK as the on/off key, which leaves the device without OK.
+        if (toggleKey == KeyEvent.KEYCODE_DPAD_CENTER || toggleKey == KeyEvent.KEYCODE_ENTER ||
+            toggleKey == KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) {
+            toggleKey = DEF_TOGGLE
+        }
+    }
 
     fun learnedScans(): Map<Int, Int> = scans.split(',').mapNotNull {
         val p = it.split(':')
@@ -220,6 +237,7 @@ class Prefs(context: Context) {
         volumeDownKey = KeyEvent.KEYCODE_UNKNOWN
         screenshotKey = KeyEvent.KEYCODE_UNKNOWN
         dragLockKey = KeyEvent.KEYCODE_UNKNOWN
+        precisionKey = KeyEvent.KEYCODE_UNKNOWN
     }
 
     companion object {

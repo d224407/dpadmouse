@@ -11,6 +11,7 @@ import app.dpadmouse.MouseHub
 import app.dpadmouse.Prefs
 import app.dpadmouse.Readiness
 import app.dpadmouse.Strings
+import app.dpadmouse.service.RemoteDevices
 import app.dpadmouse.data.DefaultLogRepository
 import app.dpadmouse.data.DefaultMouseRepository
 import app.dpadmouse.data.DefaultSettingsRepository
@@ -28,7 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class Page { MAIN, SETUP, KEYS, LOG }
+enum class Page { MAIN, SETUP, KEYS, SETTINGS, LOG }
 
 enum class InputField { PAIR_CODE, PAIR_PORT, HOST, PORT }
 
@@ -103,6 +104,11 @@ class MainViewModel(
     }
 
     fun openKeys() = open(Page.KEYS)
+
+    fun selectTab(page: Page) {
+        backStack = if (page == Page.MAIN) listOf(Page.MAIN) else listOf(Page.MAIN, page)
+        refresh()
+    }
 
     fun openLog() = open(Page.LOG)
 
@@ -191,6 +197,11 @@ class MainViewModel(
         refresh()
     }
 
+    fun toggleHoldToToggle() {
+        settings.holdToToggle = !settings.holdToToggle
+        refresh()
+    }
+
     fun toggleAutoUpdate() {
         updates.setEnabled(!settings.autoUpdate, ::refresh)
         refresh()
@@ -210,7 +221,9 @@ class MainViewModel(
         if (!mouse.testClick()) show(Strings.notConnectedToast)
     }
 
-    fun diagnose() = mouse.diagnose()
+    fun diagnose() = mouse.diagnose { ok ->
+        show(if (ok) Strings.diagnosticsSaved else Strings.diagnosticsFailed)
+    }
 
     // ------------------------------------------------------------------ setup
 
@@ -344,10 +357,22 @@ class MainViewModel(
             show(Strings.keyProtectedToast(keyName(keyCode)))
             return
         }
+        // The on/off key is captured even while the mouse is off: OK there would lock the whole device.
+        if (slot == KeySlot.TOGGLE && keyCode in CONFIRM_KEYS) {
+            show(Strings.toggleCannotBeOk)
+            return
+        }
+        if (slot != KeySlot.TOGGLE && keyCode == settings.key(KeySlot.TOGGLE)) {
+            show(Strings.keyUsedByToggle(keyName(keyCode)))
+            return
+        }
+        // One key, one action: the router would silently ignore the second one.
+        KeySlot.entries.filter { it != slot && settings.key(it) == keyCode }
+            .forEach { settings.setKey(it, KeyEvent.KEYCODE_UNKNOWN) }
         settings.setKey(slot, keyCode)
         settings.learnScan(scanCode, keyCode)
         // The remote this key came from is the only device EVIOCGRAB may grab.
-        deviceName?.removePrefix("dpadmouse-")?.let { settings.addGrabDevice(it) }
+        deviceName?.removePrefix("dpadmouse-")?.takeIf(RemoteDevices::isUsable)?.let { settings.addGrabDevice(it) }
         dialog = null
         refresh()
     }
@@ -492,7 +517,6 @@ class MainViewModel(
             sensitivity = settings.sensitivity,
             acceleration = settings.acceleration,
             scrollSpeed = settings.scrollSpeed,
-            toggleDesc = Strings.toggleDesc(keyName(settings.key(KeySlot.TOGGLE))),
             whitelistDesc = Strings.whitelistDesc(settings.whitelist().size),
             grabOn = settings.grabOnly,
             grabDesc = when {
@@ -501,6 +525,7 @@ class MainViewModel(
                 else -> Strings.grabNotRunning
             },
             autoUpdate = settings.autoUpdate,
+            holdToToggle = settings.holdToToggle,
             updateDesc = updates.pendingVersion()?.let { Strings.updateMessage(it) },
             storageDesc = storage?.let { if (it) Strings.storageGranted else Strings.storageNotGranted }
         )
@@ -563,6 +588,7 @@ class MainViewModel(
         KeySlot.SCROLL_LEFT -> Strings.slotScrollLeftTitle to Strings.slotScrollLeftDesc
         KeySlot.SCROLL_RIGHT -> Strings.slotScrollRightTitle to Strings.slotScrollRightDesc
         KeySlot.DRAG_LOCK -> Strings.slotDragLockTitle to Strings.slotDragLockDesc
+        KeySlot.PRECISION -> Strings.slotPrecisionTitle to Strings.slotPrecisionDesc
         KeySlot.BACK -> Strings.slotBackTitle to Strings.slotBackDesc
         KeySlot.HOME -> Strings.slotHomeTitle to Strings.slotHomeDesc
         KeySlot.RECENTS -> Strings.slotRecentsTitle to Strings.slotRecentsDesc
@@ -575,6 +601,8 @@ class MainViewModel(
         if (code == KeyEvent.KEYCODE_UNKNOWN) Strings.notUsedKeyName else androidKeyName(code)
 
     companion object {
+        private val CONFIRM_KEYS =
+            intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 MainViewModel(

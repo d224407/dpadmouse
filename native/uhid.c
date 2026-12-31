@@ -1,11 +1,12 @@
 /*
  * uhid: virtual HID mouse straight on /dev/uhid, run as the shell user.
  *
- * Creates the device at start and destroys it on exit. Report layout (5 bytes):
- * [buttons, dx, dy, wheel, pan]; pan = horizontal scroll.
+ * Creates the device at start and destroys it on exit. Reports:
+ * [1, buttons, dx, dy, wheel, pan] (pan = horizontal scroll) and [2, usage lo, usage hi] (consumer).
  *
  * stdin (one command per line):
  *   M <buttons> <dx> <dy> <wheel> <pan>   input report (deltas -127..127)
+ *   C <usage>                             consumer key press + release
  *   Q                                     quit
  * stdout:
  *   READY | ERR <msg>
@@ -29,6 +30,7 @@ static const unsigned char DESC[] = {
     0x05, 0x01,       /* Usage Page (Generic Desktop) */
     0x09, 0x02,       /* Usage (Mouse) */
     0xA1, 0x01,       /* Collection (Application) */
+    0x85, 0x01,       /*   Report ID (1) */
     0x09, 0x01,       /*   Usage (Pointer) */
     0xA1, 0x00,       /*   Collection (Physical) */
     0x05, 0x09,       /*     Usage Page (Button) */
@@ -56,6 +58,18 @@ static const unsigned char DESC[] = {
     0x95, 0x01,       /*     Report Count (1) */
     0x81, 0x06,       /*     Input (Data, Var, Rel) */
     0xC0,             /*   End Collection */
+    0xC0,             /* End Collection */
+    0x05, 0x0C,       /* Usage Page (Consumer) */
+    0x09, 0x01,       /* Usage (Consumer Control) */
+    0xA1, 0x01,       /* Collection (Application) */
+    0x85, 0x02,       /*   Report ID (2) */
+    0x15, 0x00,       /*   Logical Minimum (0) */
+    0x26, 0xFF, 0x03, /*   Logical Maximum (1023) */
+    0x19, 0x00,       /*   Usage Minimum (0) */
+    0x2A, 0xFF, 0x03, /*   Usage Maximum (1023) */
+    0x75, 0x10,       /*   Report Size (16) */
+    0x95, 0x01,       /*   Report Count (1) */
+    0x81, 0x00,       /*   Input (Data, Array, Abs) */
     0xC0              /* End Collection */
 };
 
@@ -88,17 +102,27 @@ static int clamp(int v) {
     return v < -127 ? -127 : v > 127 ? 127 : v;
 }
 
-static void report(int b, int dx, int dy, int wheel, int pan) {
+static void send_input(const unsigned char *data, unsigned short size) {
     static struct uhid_event ev;
     ev.type = UHID_INPUT2;
-    ev.u.input2.size = 5;
-    ev.u.input2.data[0] = (unsigned char)(b & 7);
-    ev.u.input2.data[1] = (unsigned char)clamp(dx);
-    ev.u.input2.data[2] = (unsigned char)clamp(dy);
-    ev.u.input2.data[3] = (unsigned char)clamp(wheel);
-    ev.u.input2.data[4] = (unsigned char)clamp(pan);
-    size_t len = offsetof(struct uhid_event, u.input2.data) + 5;
+    ev.u.input2.size = size;
+    memcpy(ev.u.input2.data, data, size);
+    size_t len = offsetof(struct uhid_event, u.input2.data) + size;
     if (write(fd, &ev, len) != (ssize_t)len && errno != EAGAIN) fail("write report");
+}
+
+static void report(int b, int dx, int dy, int wheel, int pan) {
+    const unsigned char d[6] = {1, (unsigned char)(b & 7), (unsigned char)clamp(dx), (unsigned char)clamp(dy),
+                                (unsigned char)clamp(wheel), (unsigned char)clamp(pan)};
+    send_input(d, sizeof d);
+}
+
+/* One press and release of a consumer usage (Home, Back, volume). */
+static void consumer(int usage) {
+    const unsigned char down[3] = {2, (unsigned char)(usage & 0xFF), (unsigned char)((usage >> 8) & 3)};
+    const unsigned char up[3] = {2, 0, 0};
+    send_input(down, sizeof down);
+    send_input(up, sizeof up);
 }
 
 /* The kernel queues START/OPEN/CLOSE/GET_REPORT...; read them so nothing piles up. */
@@ -130,6 +154,8 @@ static void handle(const char *line) {
     int v[5];
     if (line[0] == 'M' && sscanf(line + 1, "%d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]) == 5)
         report(v[0], v[1], v[2], v[3], v[4]);
+    else if (line[0] == 'C' && sscanf(line + 1, "%d", &v[0]) == 1)
+        consumer(v[0]);
 }
 
 int main(void) {

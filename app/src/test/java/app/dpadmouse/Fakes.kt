@@ -23,6 +23,7 @@ class FakeSettingsRepository : SettingsRepository {
     override var scrollSpeed = 50
     override var language = "en"
     override var autoUpdate = true
+    override var holdToToggle = false
     override var grabOnly = false
 
     val keys = HashMap<KeySlot, Int>()
@@ -79,7 +80,7 @@ class FakeMouseRepository : MouseRepository {
     override fun enableAccessibility(onError: (String) -> Unit) = Unit
     override fun nudge(dx: Int, dy: Int) = false
     override fun testClick() = false
-    override fun diagnose() = Unit
+    override fun diagnose(onDone: (Boolean) -> Unit) = onDone(true)
     override fun hasStorageAccess(): Boolean? = null
 }
 

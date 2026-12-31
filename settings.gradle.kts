@@ -29,3 +29,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DpadMouse"
 include(":app")
+include(":baselineprofile")

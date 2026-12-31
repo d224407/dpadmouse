@@ -61,8 +61,10 @@ import app.dpadmouse.ui.MainScreen
 import app.dpadmouse.ui.MainViewModel
 import app.dpadmouse.ui.Page
 import app.dpadmouse.ui.SetupActions
+import app.dpadmouse.ui.SettingsScreen
 import app.dpadmouse.ui.SetupScreen
 import app.dpadmouse.ui.SetupStep
+import app.dpadmouse.ui.TabScaffold
 import app.dpadmouse.ui.UiState
 import app.dpadmouse.ui.WhitelistDialog
 
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels { MainViewModel.Factory }
 
     private val masterFocus = FocusRequester()
-    private val keysFocus = FocusRequester()
+    private val settingsFocus = FocusRequester()
     private val setupFocus = FocusRequester()
     private val setupFirstFocus = FocusRequester()
     private val logFocus = FocusRequester()
@@ -110,6 +112,7 @@ class MainActivity : ComponentActivity() {
         val mainScroll = rememberScrollState()
         val setupScroll = rememberScrollState()
         val keysScroll = rememberScrollState()
+        val settingsScroll = rememberScrollState()
         val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val page = state.backStack.last()
@@ -126,7 +129,7 @@ class MainActivity : ComponentActivity() {
             if (state.backStack.size > 1) {
                 returnFocus = when (page) {
                     Page.SETUP -> setupFocus
-                    Page.KEYS -> keysFocus
+                    Page.KEYS, Page.SETTINGS -> null
                     Page.LOG -> logFocus
                     Page.MAIN -> returnFocus
                 }
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
                 Page.MAIN -> returnFocus ?: masterFocus
                 Page.SETUP -> setupFirstFocus
                 Page.KEYS -> keysFirstFocus
+                Page.SETTINGS -> settingsFocus
                 Page.LOG -> logPaneFocus
             }
             runCatching { target.requestFocus() }
@@ -166,9 +170,15 @@ class MainActivity : ComponentActivity() {
                     (fadeIn(animationSpec = fade) + scaleIn(initialScale = 0.96f, animationSpec = spatial)) togetherWith
                         fadeOut(animationSpec = fade)
                 }
+                TabScaffold(
+                    page = page,
+                    compact = cfg.screenWidthDp < 600,
+                    onSelect = viewModel::selectTab,
+                    modifier = Modifier.padding(pad)
+                ) { content ->
                 NavDisplay(
                     backStack = state.backStack,
-                    modifier = Modifier.padding(pad),
+                    modifier = content,
                     onBack = viewModel::back,
                     transitionSpec = { transition() },
                     popTransitionSpec = { transition() },
@@ -176,14 +186,14 @@ class MainActivity : ComponentActivity() {
                         NavEntry(key) {
                             when (it) {
                                 Page.MAIN -> MainScreen(
-                                    state.main, actions, mainScroll, masterFocus, keysFocus, setupFocus, logFocus
+                                    state.main, actions, mainScroll, masterFocus, setupFocus, logFocus
                                 )
+                                Page.SETTINGS -> SettingsScreen(state.main, actions, settingsScroll, settingsFocus)
                                 Page.SETUP -> SetupScreen(state.setup, setupActions, setupScroll, setupFirstFocus)
                                 Page.KEYS -> KeysScreen(
                                     slots = state.keys,
                                     scroll = keysScroll,
                                     firstFocus = keysFirstFocus,
-                                    onBack = viewModel::back,
                                     onLearn = viewModel::showLearn,
                                     onClear = viewModel::clearKey,
                                     onReset = viewModel::resetKeys
@@ -202,6 +212,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                }
             }
 
             Dialogs(state)
@@ -307,7 +318,7 @@ class MainActivity : ComponentActivity() {
             onAccelStep = { viewModel.stepAcceleration(it) },
             onScrollSet = { viewModel.setScrollSpeed(it) },
             onScrollStep = { viewModel.stepScrollSpeed(it) },
-            onKeys = { viewModel.openKeys() },
+            onHold = { viewModel.toggleHoldToToggle() },
             onWhitelist = { viewModel.showWhitelist() },
             onMode = { viewModel.showModeDialog() },
             onAutoUpdate = { viewModel.toggleAutoUpdate() },
@@ -316,6 +327,7 @@ class MainActivity : ComponentActivity() {
             onNudgeDown = { viewModel.nudge(0, 120) },
             onTestClick = { viewModel.testClick() },
             onDiagnose = { viewModel.diagnose() },
+            onGrabTest = { DebugTools.grabTest(this) },
             onStorage = { DebugTools.requestStorageAccess(this) }
         )
     }

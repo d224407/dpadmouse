@@ -1,18 +1,15 @@
 package app.dpadmouse
 
-import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.widget.Toast
+import app.dpadmouse.hid.HidMouse
+import app.dpadmouse.service.AccessibilityController
 import app.dpadmouse.service.CursorEngine
 import app.dpadmouse.service.EvGrab
 import app.dpadmouse.service.KeepAliveService
@@ -27,15 +24,12 @@ import app.dpadmouse.shell.ShellPhase
 import app.dpadmouse.shell.ShizukuBackend
 import app.dpadmouse.shell.ShizukuLink
 import java.io.Closeable
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.runBlocking
-import kotlin.concurrent.withLock
 
 /** Shared state hub used by the Activity and the AccessibilityService. */
 object MouseHub {
@@ -61,9 +55,6 @@ object MouseHub {
     private val lookupExec = idleExecutor("dpadmouse-lookup")
     private var pairWatch: Closeable? = null
 
-    /** Enabling the accessibility service can block for seconds; kept off [io] so it never delays connect/disconnect. */
-    private val a11yExec = idleExecutor("dpadmouse-a11y")
-
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     @Volatile var state = State.DISCONNECTED
@@ -73,8 +64,6 @@ object MouseHub {
     @Volatile var lastError: String? = null
         private set
     @Volatile var engine: CursorEngine? = null
-        private set
-    @Volatile var serviceConnected = false
         private set
 
     /** Progress while connecting (null when idle). */
@@ -110,44 +99,37 @@ object MouseHub {
     @Volatile private var backend: ShellBackend? = null
     @Volatile private var enableAfterConnect = false
     private var lastToggleAt = 0L
+    @Volatile private var replayUntil = 0L
+
+    /** A short press of the on/off key that [sendKey] is giving back to the app. */
+    fun isReplay(event: KeyEvent): Boolean =
+        event.keyCode == prefs.toggleKey && event.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD &&
+            SystemClock.uptimeMillis() < replayUntil
 
     /** Runs system actions (Back, Home, volume...) one after another, off the key-handling thread. */
     private val actionExec = idleExecutor("dpadmouse-action")
 
-    // --- accessibility enabling (single in-flight run, extra callers just wait for its result)
-    private val a11yWaiters = ArrayList<(Result<String>) -> Unit>()
-    @Volatile private var a11yBusy = false
-    private val svcLock = ReentrantLock()
-    private val svcCond = svcLock.newCondition()
+    private val accessibility by lazy {
+        AccessibilityController(
+            appContext,
+            shell = ::execSync,
+            shouldRun = { mouseModeOn && !prefs.grabOnly },
+            onChanged = ::notifyChanged,
+            onDetached = { engine?.releaseAll() }
+        )
+    }
 
-    // --- auto-recovery when the system drops our accessibility entry while mouse mode is ON
-    private var watching = false
-    private var recoverWindowStart = 0L
-    private var recoverCount = 0
-    private val a11yObserver = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) {
-            main.removeCallbacks(recoverRunnable)
-            main.postDelayed(recoverRunnable, RECOVER_DELAY_MS)
-        }
-    }
-    private val recoverRunnable = Runnable {
-        if (!mouseModeOn || prefs.grabOnly || serviceActive() || a11yBusy) return@Runnable
-        // Our entry is still listed -> the system is (re)binding it, give it time.
-        if (isListed()) return@Runnable
-        val now = SystemClock.uptimeMillis()
-        if (now - recoverWindowStart > RECOVER_WINDOW_MS) {
-            recoverWindowStart = now
-            recoverCount = 0
-        }
-        // Rate limit so we never fight a user who disables the service on purpose.
-        if (recoverCount >= RECOVER_MAX) {
-            DLog.w("Accessibility keeps being disabled; giving up auto-recovery")
-            return@Runnable
-        }
-        recoverCount++
-        DLog.i("Accessibility service was disabled - re-enabling")
-        enableAccessibilityService { r -> r.onFailure { DLog.w("Auto-recover failed: ${it.message}") } }
-    }
+    val serviceConnected: Boolean get() = accessibility.serviceConnected
+
+    fun attachService() = accessibility.attach()
+
+    fun detachService() = accessibility.detach()
+
+    fun serviceActive(): Boolean = accessibility.isActive()
+
+    fun canWriteSecure(): Boolean = accessibility.canWriteSecure()
+
+    fun enableAccessibilityService(callback: (Result<String>) -> Unit = {}) = accessibility.enable(callback)
 
     // --- release shell resources (adb socket + the uhid helper on the device) when mouse mode stays OFF
     private val idleRunnable = Runnable {
@@ -166,7 +148,7 @@ object MouseHub {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
         prefs = Prefs(appContext)
-        Strings.lang = prefs.language // toasts and the notification can appear before any Activity runs
+        Strings.init(appContext, prefs.language) // toasts and the notification can appear before any Activity runs
         // If mouse mode was on the last time the app ran, connect and turn it back
         // on automatically instead of waiting for the user to tap it again.
         ShizukuLink.init { onShizukuChanged() }
@@ -289,12 +271,14 @@ object MouseHub {
         if (prefs.method == method) return
         prefs.method = method
         prefs.wasMouseOn = false
-        if (state == State.CONNECTING) return
-        state = State.DISCONNECTED
+        // A running connect finishes first on [io]; its session is then dropped by the block below.
+        val busy = state == State.CONNECTING
+        if (!busy) state = State.DISCONNECTED
         lastError = null
         needsPairing = false
         io.execute {
             teardown()
+            if (busy) state = State.DISCONNECTED
             notifyChanged()
         }
         notifyChanged()
@@ -316,7 +300,7 @@ object MouseHub {
     private fun teardown() {
         mouseModeOn = false
         stopKeepAlive()
-        stopWatching()
+        accessibility.stopWatching()
         main.removeCallbacks(idleRunnable)
         grab?.stop()
         grab = null
@@ -389,13 +373,13 @@ object MouseHub {
                 // A helper that failed to start (remote asleep) or died is started again here.
                 if (grab != null) grab?.refresh() else if (retryGrab) refreshGrabKeys()
             } else {
-                startWatching()
+                accessibility.startWatching()
                 ensureService()
             }
         } else {
             engine?.releaseAll()
             stopKeepAlive()
-            stopWatching()
+            accessibility.stopWatching()
             grab?.refresh()
             scheduleIdleDisconnect()
         }
@@ -417,6 +401,11 @@ object MouseHub {
         runCatching { appContext.stopService(Intent(appContext, KeepAliveService::class.java)) }
     }
 
+    @Volatile private var grabError: String? = null
+
+    /** Helper state for the diagnostics report. */
+    val grabReport: String get() = "grab running=${grab != null} lastError=${grabError ?: "none"}"
+
     /** Starts the EVIOCGRAB helper. Never fatal: the ADB connection and the virtual mouse stay up if it fails. */
     private fun startGrab(b: ShellBackend) {
         if (grab != null) return
@@ -424,12 +413,15 @@ object MouseHub {
         try {
             g.start()
             grab = g
+            grabError = null
         } catch (e: EvGrab.NoRemote) {
             g.stop()
+            grabError = "no remote selected"
             toast(Strings.mapKeyFirst)
         } catch (t: Throwable) {
             g.stop()
-            DLog.w("EVIOCGRAB failed: ${t.message}")
+            grabError = t.message ?: t.javaClass.simpleName
+            DLog.w("EVIOCGRAB failed: $grabError")
             toast(Strings.grabFailed(t.message ?: t.javaClass.simpleName))
         }
         notifyChanged()
@@ -437,6 +429,7 @@ object MouseHub {
 
     private fun onGrabLost() {
         if (grab == null) return
+        grabError = "helper stopped"
         grab?.stop()
         grab = null
         toast(Strings.grabFailed("helper stopped"))
@@ -459,15 +452,11 @@ object MouseHub {
     fun setGrabOnly(on: Boolean) {
         if (prefs.grabOnly == on) return
         prefs.grabOnly = on
-        stopWatching()
+        accessibility.stopWatching()
         val resume = mouseModeOn
         if (on) {
             // Release the accessibility service: it is not needed in this mode.
-            a11yExec.execute {
-                runCatching {
-                    writeEnabledServices(enabledServices().filter { ComponentName.unflattenFromString(it) != myComponent }, false)
-                }
-            }
+            accessibility.release()
         } else if (state == State.CONNECTED || canWriteSecure()) {
             ensureService()
         }
@@ -488,42 +477,6 @@ object MouseHub {
         }
     }
 
-    fun attachService() {
-        svcLock.withLock {
-            serviceConnected = true
-            svcCond.signalAll()
-        }
-        notifyChanged()
-    }
-
-    fun detachService() {
-        // Only note that keys are no longer captured. Do NOT turn mouse mode off here: the service
-        // also unbinds briefly while enableAccessibilityService() re-binds it, and that must not
-        // cancel the user's choice (or the saved "resume on launch" state).
-        serviceConnected = false
-        engine?.releaseAll()
-        notifyChanged()
-    }
-
-    private fun startWatching() {
-        synchronized(this) {
-            if (watching) return
-            watching = true
-        }
-        appContext.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, a11yObserver
-        )
-    }
-
-    private fun stopWatching() {
-        synchronized(this) {
-            if (!watching) return
-            watching = false
-        }
-        appContext.contentResolver.unregisterContentObserver(a11yObserver)
-        main.removeCallbacks(recoverRunnable)
-    }
-
     // ------------------------------------------------------------------ one-off shell commands
 
     /** Runs a command (blocks the calling thread). Uses the open session if any, otherwise opens a temporary one. */
@@ -541,6 +494,15 @@ object MouseHub {
 
     /** Sends an Android key (Back, Home, volume...) to the system through the shell. */
     fun sendKey(code: Int) {
+        // `input keyevent` starts a process each time, which is slow on TV boxes.
+        if (!prefs.grabOnly && MouseAccessibilityService.perform(code)) return
+        if (prefs.holdToToggle && code == prefs.toggleKey) replayUntil = SystemClock.uptimeMillis() + REPLAY_MS
+        val usage = HidMouse.consumerUsage(code)
+        val device = engine
+        if (usage != null && device != null) {
+            device.consumer(usage)
+            return
+        }
         actionExec.execute {
             val b = backend ?: return@execute
             runCatching { b.exec("input keyevent $code", 5_000) }.onFailure { DLog.w("keyevent $code: ${it.message}") }
@@ -554,11 +516,6 @@ object MouseHub {
             main.post { callback(result) }
         }
     }
-
-    // ------------------------------------------------------------------ accessibility enabling
-
-    fun canWriteSecure(): Boolean =
-        appContext.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     /** One-time grant over ADB: afterwards the app can flip its own service without any shell session. */
     private fun grantSecureSettings(b: ShellBackend) {
@@ -598,118 +555,7 @@ object MouseHub {
         return pm.isIgnoringBatteryOptimizations(appContext.packageName)
     }
 
-    private val myComponent by lazy { ComponentName(appContext, MouseAccessibilityService::class.java) }
-
-    private fun enabledServices(): List<String> =
-        Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            .orEmpty().split(':').filter { it.isNotBlank() }
-
-    /** Compared as components so both the long and short ("pkg/.Cls") spellings of our entry match. */
-    private fun isListed(): Boolean =
-        enabledServices().any { ComponentName.unflattenFromString(it) == myComponent }
-
-    private fun writeEnabledServices(list: List<String>, enable: Boolean) {
-        val value = list.joinToString(":")
-        if (canWriteSecure()) {
-            try {
-                val cr = appContext.contentResolver
-                Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value)
-                if (enable) Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-                return
-            } catch (e: SecurityException) {
-                DLog.w("Direct settings write refused, using shell: ${e.message}")
-            }
-        }
-        val cmd = "settings put secure enabled_accessibility_services '$value'" +
-            (if (enable) " && settings put secure accessibility_enabled 1" else "") + " && echo OK"
-        val out = execSync(cmd)
-        if (!out.contains("OK")) throw IOException(out.ifBlank { "settings put failed" })
-    }
-
-    /** Whether the system itself reports our service as bound (not just our own flag). */
-    private fun isBoundBySystem(): Boolean {
-        val am = appContext.getSystemService(AccessibilityManager::class.java) ?: return serviceConnected
-        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
-            val si = it.resolveInfo?.serviceInfo
-            si != null && si.packageName == myComponent.packageName && si.name == myComponent.className
-        }
-    }
-
-    /**
-     * True only while the service is really running. The connected flag alone can go stale (service
-     * disabled without an unbind callback), so it is checked against the system's bound-service list.
-     */
-    fun serviceActive(): Boolean {
-        if (!serviceConnected) return false
-        if (isBoundBySystem()) return true
-        svcLock.withLock { serviceConnected = false }
-        return false
-    }
-
-    private fun awaitService(timeoutMs: Long): Boolean {
-        var nanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
-        svcLock.lock()
-        try {
-            while (!serviceConnected) {
-                if (nanos <= 0L) return false
-                nanos = svcCond.awaitNanos(nanos)
-            }
-            return true
-        } finally {
-            svcLock.unlock()
-        }
-    }
-
-    /**
-     * Enables the accessibility service and waits until it is bound. Android rebinds only when the setting
-     * changes, so the list is written without us first, then with us. Concurrent callers share one run.
-     */
-    fun enableAccessibilityService(callback: (Result<String>) -> Unit = {}) {
-        if (serviceActive()) {
-            main.post { callback(Result.success("running")) }
-            return
-        }
-        synchronized(a11yWaiters) {
-            a11yWaiters.add(callback)
-            if (a11yBusy) return
-            a11yBusy = true
-        }
-        a11yExec.execute {
-            val result = runCatching { doEnableAccessibility() }
-            val waiters = synchronized(a11yWaiters) {
-                a11yBusy = false
-                a11yWaiters.toList().also { a11yWaiters.clear() }
-            }
-            main.post { waiters.forEach { it(result) } }
-        }
-    }
-
-    private fun doEnableAccessibility(): String {
-        val me = myComponent.flattenToString()
-        for (attempt in 0 until A11Y_ATTEMPTS) {
-            if (serviceActive()) return "running"
-            val current = enabledServices()
-            val others = current.filter { ComponentName.unflattenFromString(it) != myComponent }
-            val listed = others.size != current.size
-            if (listed || attempt > 0) {
-                writeEnabledServices(others, enable = false)
-                // Whatever the old binding did, only a fresh onServiceConnected may count from here.
-                svcLock.withLock { serviceConnected = false }
-                Thread.sleep(A11Y_REBIND_GAP_MS * (attempt + 1))
-            }
-            writeEnabledServices(others + me, enable = true)
-            if (awaitService(A11Y_BIND_TIMEOUT_MS + attempt * 1_500L)) return "OK"
-            DLog.w("Accessibility did not bind (attempt ${attempt + 1}/$A11Y_ATTEMPTS)")
-        }
-        throw IOException("Accessibility service did not start")
-    }
-
-    private const val A11Y_ATTEMPTS = 3
-    private const val A11Y_REBIND_GAP_MS = 400L
-    private const val A11Y_BIND_TIMEOUT_MS = 3_000L
-    private const val RECOVER_DELAY_MS = 1_000L
+    private const val REPLAY_MS = 3_000L
     private const val TOGGLE_DEBOUNCE_MS = 300L
-    private const val RECOVER_WINDOW_MS = 30_000L
-    private const val RECOVER_MAX = 3
     private const val IDLE_DISCONNECT_MS = 5 * 60_000L
 }

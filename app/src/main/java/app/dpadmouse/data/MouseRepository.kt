@@ -2,9 +2,12 @@ package app.dpadmouse.data
 
 import android.content.Context
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Base64
+import app.dpadmouse.BuildConfig
 import app.dpadmouse.DLog
 import app.dpadmouse.DebugTools
 import app.dpadmouse.MouseHub
@@ -55,7 +58,8 @@ interface MouseRepository {
     /** The pointer actions return false when not connected. */
     fun nudge(dx: Int, dy: Int): Boolean
     fun testClick(): Boolean
-    fun diagnose()
+    /** Writes a report to the Download folder through the shell. */
+    fun diagnose(onDone: (Boolean) -> Unit)
 
     /** Null when the build has no use for storage access. */
     fun hasStorageAccess(): Boolean?
@@ -132,12 +136,24 @@ class DefaultMouseRepository(private val context: Context) : MouseRepository {
         return true
     }
 
-    override fun diagnose() {
-        val cmd = "echo uid=$(id -u); getprop ro.build.version.release; getprop ro.build.version.sdk; " +
-            "getprop ro.product.model; ls -l /dev/uhid 2>&1; " +
-            "settings get secure enabled_accessibility_services"
+    override fun diagnose(onDone: (Boolean) -> Unit) {
+        // Facts only the app knows. No addresses or account data: people attach this file to bug reports.
+        val prefs = MouseHub.prefs
+        val app = "app=${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})\n" +
+            "device=${Build.MANUFACTURER} ${Build.MODEL}, API ${Build.VERSION.SDK_INT}\n" +
+            "method=${prefs.method} grabOnly=${prefs.grabOnly} toggleKey=${prefs.toggleKey}\n" +
+            "grabDevices=${prefs.grabDevices().joinToString()}\n" +
+            "${MouseHub.grabReport}\n"
+        val header = Base64.encodeToString(app.toByteArray(), Base64.NO_WRAP)
+        val cmd = "{ echo $header | base64 -d; id; ls -l /dev/uhid /dev/uinput /dev/input; " +
+            "getevent -p | grep -E 'add device|name:'; " +
+            "ps -A -o ARGS | grep '[e]vgrab'; " +
+            "dumpsys input | grep -E '^    -?[0-9]+: |Identifier:'; " +
+            "settings get secure enabled_accessibility_services; } > $REPORT 2>&1; test -s $REPORT && echo OK"
         MouseHub.execOnce(cmd) { r ->
-            DLog.i(Strings.diagnosePrefix + r.getOrElse { "${Strings.diagnoseErrorPrefix}${it.message}" })
+            val ok = r.getOrNull()?.contains("OK") == true
+            DLog.i("Diagnostics: ${if (ok) REPORT else r.exceptionOrNull()?.message ?: r.getOrNull()}")
+            onDone(ok)
         }
     }
 
@@ -146,5 +162,6 @@ class DefaultMouseRepository(private val context: Context) : MouseRepository {
 
     private companion object {
         const val SETTLE_MS = 400L
+        const val REPORT = "/sdcard/Download/dpadmouse-diagnostics.txt"
     }
 }

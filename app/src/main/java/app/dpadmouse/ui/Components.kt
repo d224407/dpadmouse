@@ -58,6 +58,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick as semanticsClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import app.dpadmouse.Strings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -178,6 +183,13 @@ fun FocusCard(
         if (focusRequester != null) m = m.focusRequester(focusRequester)
         m = m.focusable(interactionSource = source)
     }
+    // Key and pointer input are custom above, so TalkBack needs the role and action spelled out.
+    if (onClick != null) {
+        m = m.semantics(mergeDescendants = true) {
+            role = Role.Button
+            semanticsClick { clickRef.value?.invoke(); true }
+        }
+    }
     Box(m, content = content)
 }
 
@@ -279,7 +291,7 @@ fun ExpressiveButton(
 }
 
 @Composable
-fun IconBtn(iconRes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconBtn(iconRes: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     FocusCard(
         corners = Corners.Pill,
@@ -289,7 +301,7 @@ fun IconBtn(iconRes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
         scale = 1.08f,
         onClick = onClick
     ) {
-        Icon(painterResource(iconRes), contentDescription = null, tint = cs.onSurface, modifier = Modifier.align(Alignment.Center))
+        Icon(painterResource(iconRes), contentDescription = label, tint = cs.onSurface, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -380,7 +392,7 @@ fun PageHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconBtn(app.dpadmouse.R.drawable.ic_back, onBack)
+        IconBtn(app.dpadmouse.R.drawable.ic_back, Strings.backLabel, onBack)
         Text(
             title,
             color = MaterialTheme.colorScheme.onSurface,

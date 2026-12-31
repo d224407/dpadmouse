@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grab_test_needs">"Turn on Direct capture mode and connect first"</string>
+    <string name="grab_test_up">"Press UP now"</string>
+    <string name="grab_test_ok">"Press OK now"</string>
+    <string name="grab_test_back">"Press BACK now"</string>
+    <string name="grab_test_up_off">"Mouse is off: press UP now"</string>
+    <string name="grab_test_done">"Test done, failed: %1$d. See the log"</string>
+</resources>

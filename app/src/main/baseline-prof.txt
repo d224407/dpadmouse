@@ -1,3 +1,7 @@
-# Hand-written rules: compile the app code ahead of time on first install.
-HSPLapp/dpadmouse/**->**(**)**
-Lapp/dpadmouse/**;
+# Key and cursor path: the profile generator cannot reach it.
+HPLapp/dpadmouse/service/**->**(**)**
+Lapp/dpadmouse/service/**;
+HPLapp/dpadmouse/hid/**->**(**)**
+Lapp/dpadmouse/hid/**;
+HPLapp/dpadmouse/MouseHub**->**(**)**
+Lapp/dpadmouse/MouseHub**;

@@ -16,7 +16,7 @@ concurrency:
 
 env:
   VERSION_CODE: ${{ github.run_number }}
-  VERSION_NAME: 1.0.${{ github.run_number }}
+  VERSION_NAME: 1.1.${{ github.run_number }}
 
 jobs:
   build:
@@ -44,6 +44,9 @@ jobs:
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew lintDebug
 
       - name: Build debug APK
         run: |

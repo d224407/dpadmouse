@@ -1,5 +1,7 @@
 package app.dpadmouse.service
 
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import app.dpadmouse.MouseHub
 import app.dpadmouse.Prefs
@@ -15,9 +17,44 @@ import app.dpadmouse.hid.HidMouse
  * AccessibilityService.onKeyEvent uses to decide whether to swallow a key.
  */
 object KeyRouter {
+    private const val HOLD_MS = 600L
+
+    /** Keys whose DOWN was consumed: their repeats and UP belong to us, all others to the app. */
+    private val owned = HashSet<Int>()
+
     fun handle(prefs: Prefs, code: Int, down: Boolean, first: Boolean): Boolean {
-        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.toggleKey) {
+        if (down && first) {
+            val consumed = dispatch(prefs, code, down = true, first = true)
+            if (consumed) owned.add(code) else owned.remove(code)
+            return consumed
+        }
+        if (if (down) code !in owned else !owned.remove(code)) return false
+        dispatch(prefs, code, down, first = false)
+        return true
+    }
+
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private var longFired = false
+    private val longPress = Runnable {
+        longFired = true
+        MouseHub.toggleFromService()
+    }
+
+    private fun onToggleKey(prefs: Prefs, code: Int, down: Boolean, first: Boolean) {
+        if (!prefs.holdToToggle) {
             if (first) MouseHub.toggleFromService()
+        } else if (down && first) {
+            longFired = false
+            handler.postDelayed(longPress, HOLD_MS)
+        } else if (!down) {
+            handler.removeCallbacks(longPress)
+            if (!longFired) MouseHub.sendKey(code) // short press: give the key back
+        }
+    }
+
+    private fun dispatch(prefs: Prefs, code: Int, down: Boolean, first: Boolean): Boolean {
+        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.toggleKey) {
+            onToggleKey(prefs, code, down, first)
             return true
         }
         if (!MouseHub.mouseModeOn) return false
@@ -52,19 +89,19 @@ object KeyRouter {
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollUpKey) {
-            engine.setScroll(if (down) 1 else 0)
+            if (down) engine.setScroll(1) else engine.stopScroll(1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollDownKey) {
-            engine.setScroll(if (down) -1 else 0)
+            if (down) engine.setScroll(-1) else engine.stopScroll(-1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollLeftKey) {
-            engine.setPan(if (down) -1 else 0)
+            if (down) engine.setPan(-1) else engine.stopPan(-1)
             return true
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.scrollRightKey) {
-            engine.setPan(if (down) 1 else 0)
+            if (down) engine.setPan(1) else engine.stopPan(1)
             return true
         }
         val system = systemKey(prefs, code)
@@ -74,6 +111,10 @@ object KeyRouter {
         }
         if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.dragLockKey) {
             if (down && first) engine.toggleHold(HidMouse.BTN_LEFT)
+            return true
+        }
+        if (code != KeyEvent.KEYCODE_UNKNOWN && code == prefs.precisionKey) {
+            if (down && first) engine.togglePrecision()
             return true
         }
         // While the mouse is on, the OK key must never reach the app: it would activate the focused item

@@ -1,6 +1,7 @@
 package app.dpadmouse.service
 
 import android.content.Context
+import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
 import app.dpadmouse.DLog
@@ -10,6 +11,7 @@ import app.dpadmouse.shell.ShellBackend
 import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -33,11 +35,17 @@ class EvGrab(
     private var sentProtect: List<Int>? = null
     private var sentDevices: List<String>? = null
 
+    /** Own thread: a long command on [io] must not starve the helper's watchdog. */
+    private val pulse = ThreadPoolExecutor(0, 1, 10L, TimeUnit.SECONDS, LinkedBlockingQueue<Runnable>())
+
+    @Synchronized
+    private fun ping() = shell.writeEvGrab("P")
+
     /** Keeps the helper's fail-open watchdog fed; a dead helper is noticed here. */
     private val beat = object : Runnable {
         override fun run() {
-            io.execute {
-                runCatching { shell.writeEvGrab("P") }.onFailure {
+            pulse.execute {
+                runCatching { ping() }.onFailure {
                     main.post { onLost() }
                 }
             }
@@ -45,10 +53,21 @@ class EvGrab(
         }
     }
 
+    /** A Bluetooth remote leaves /dev/input while asleep: pick it up again when it reconnects. */
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refresh()
+        override fun onInputDeviceRemoved(deviceId: Int) = Unit
+        override fun onInputDeviceChanged(deviceId: Int) = Unit
+    }
+
+    private val inputManager get() = context.getSystemService(InputManager::class.java)
+
     /** Blocking; call from the io thread. */
     fun start() {
         // Only the remote the user mapped keys on is ever grabbed.
-        if (MouseHub.prefs.grabDevices().isEmpty()) throw NoRemote()
+        val devices = grabList()
+        if (devices.isEmpty()) throw NoRemote()
+        DLog.i("evgrab devices: ${devices.joinToString()}")
         val remote = HelperInstaller.install(context, shell, "evgrab")
         shell.startEvGrab("exec $remote") { onLine(it) }
         expect("READY")
@@ -56,11 +75,13 @@ class EvGrab(
         shell.writeEvGrab("G 1")
         expect("OK", 6)
         main.postDelayed(beat, HEARTBEAT_MS)
+        inputManager?.registerInputDeviceListener(deviceListener, main)
         DLog.i("EVIOCGRAB active")
     }
 
     fun stop() {
         main.removeCallbacks(beat)
+        inputManager?.unregisterInputDeviceListener(deviceListener)
         runCatching { shell.stopEvGrab() }
     }
 
@@ -69,12 +90,14 @@ class EvGrab(
         io.execute { runCatching { pushConfig() }.onFailure { DLog.w("evgrab refresh: ${it.message}") } }
     }
 
+    private fun grabList() = MouseHub.prefs.let { RemoteDevices.resolve(it.grabDevices(), it.toggleKey) }
+
     @Synchronized
     private fun pushConfig() {
         val prefs = MouseHub.prefs
         val plan = ScanMap.build(prefs, MouseHub.mouseModeOn, MouseHub.learningKeys)
         scanToKey = plan.map
-        val devices = prefs.grabDevices().sorted()
+        val devices = grabList()
         if (devices != sentDevices) {
             shell.writeEvGrab("DC")
             devices.forEach { shell.writeEvGrab("D $it") }

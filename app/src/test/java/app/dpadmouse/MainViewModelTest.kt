@@ -17,6 +17,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Assert.assertFalse
+import app.dpadmouse.service.RemoteDevices
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,5 +87,26 @@ class MainViewModelTest {
         settings.protectedKeys += 4
         viewModel().learnKey(KeySlot.LEFT_CLICK, 4, 158, null)
         assertEquals(0, settings.key(KeySlot.LEFT_CLICK))
+    }
+
+    @Test
+    fun okCannotBeTheOnOffKey() {
+        viewModel().learnKey(KeySlot.TOGGLE, 23, 353, null)
+        assertEquals(0, settings.key(KeySlot.TOGGLE))
+    }
+
+    @Test
+    fun aKeyMovesToItsNewAction() {
+        settings.setKey(KeySlot.LEFT_CLICK, 23)
+        viewModel().learnKey(KeySlot.RIGHT_CLICK, 23, 353, null)
+        assertEquals(0, settings.key(KeySlot.LEFT_CLICK))
+        assertEquals(23, settings.key(KeySlot.RIGHT_CLICK))
+    }
+
+    @Test
+    fun virtualKeyboardsAreNeverGrabbed() {
+        assertFalse(RemoteDevices.isUsable("Virtual"))
+        assertFalse(RemoteDevices.isUsable("DpadMouse Virtual Mouse Consumer Control"))
+        assertTrue(RemoteDevices.isUsable("MStar Smart TV IR Receiver"))
     }
 }

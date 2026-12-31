@@ -27,6 +27,7 @@ class CursorEngine(
     private var held = 0
     private var buttons = 0
     private var locked = 0     // buttons held by the drag-lock key
+    private var precise = false
     private var scrollDir = 0   // vertical: 1 = up, -1 = down
     private var panDir = 0      // horizontal: 1 = right, -1 = left
     private var scrollStart = 0L
@@ -68,6 +69,11 @@ class CursorEngine(
         report(buttons, 0, 0, 0)
     }
 
+    fun togglePrecision() = handler.post { precise = !precise }
+
+    /** Sends a consumer-control key (see [HidMouse.consumerUsage]) through the virtual device. */
+    fun consumer(usage: Int) = handler.post { write(HidMouse.consumerLine(usage)) }
+
     /** dir: 1 = scroll up, -1 = scroll down, 0 = stop. */
     fun setScroll(dir: Int) = handler.post {
         val was = scrollDir
@@ -89,8 +95,14 @@ class CursorEngine(
         }
     }
 
+    /** Stops only if [dir] is still the active one, so releasing the opposite key changes nothing. */
+    fun stopScroll(dir: Int) = handler.post { if (scrollDir == dir) scrollDir = 0 }
+
+    fun stopPan(dir: Int) = handler.post { if (panDir == dir) panDir = 0 }
+
     fun releaseAll() = handler.post {
         held = 0
+        precise = false
         stopMotion()
         scrollDir = 0
         panDir = 0
@@ -156,7 +168,8 @@ class CursorEngine(
                 // starts, turns and stops are smooth instead of instant.
                 val k = 0.4f + 0.012f * prefs.sensitivity
                 val ratio = minOf((now - holdStart) / 1000f / ACCEL_TIME, 1f)
-                val target = (BASE_SPEED + (MAX_SPEED - BASE_SPEED) * (prefs.acceleration / 50f) * ratio * ratio) * k
+                val target = (BASE_SPEED + (MAX_SPEED - BASE_SPEED) * (prefs.acceleration / 50f) * ratio * ratio) * k *
+                    (if (precise) PRECISION_SCALE else 1f)
                 val response = if (held != 0) RESPONSE else DECEL
                 val a = 1f - exp(-response * dt)
                 vx += (tx * target - vx) * a
@@ -219,8 +232,11 @@ class CursorEngine(
     }
 
     private fun report(b: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
+        write(HidMouse.reportLine(b or locked, dx, dy, wheel, pan))
+    }
+
+    private fun write(line: String) {
         if (failed) return
-        val line = HidMouse.reportLine(b or locked, dx, dy, wheel, pan)
         DLog.v("report $line")
         try {
             backend.writeHid(line)
@@ -240,6 +256,7 @@ class CursorEngine(
         const val LEFT = 4
         const val RIGHT = 8
 
+        private const val PRECISION_SCALE = 0.3f
         private const val TICK_MS = 16L
         private const val MAX_DT = 0.05f // s
 
