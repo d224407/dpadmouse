@@ -8,17 +8,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Home, Keys and Settings tabs (navigation rail on TV and tablets, bar on phones).
+- Slow cursor key.
+- Optional hold-to-toggle for the on/off key.
 - Operating mode setting and a second, skippable setup step.
 - Acceleration and scroll speed settings.
 - Experimental: read the wireless-debugging pairing code automatically.
 
 ### Changed
 
+- Back, Home, Recents and screenshot are instant in accessibility mode.
 - License changed from Apache 2.0 to GPL 3.0.
 - Removed the on-screen note on the key mapping page.
 
 ### Fixed
 
+- OK can no longer be mapped as the on/off key, and a key only has one action.
+- Apps no longer receive a key press without its release when mouse mode changes.
+- Releasing one scroll key no longer stops scrolling in the opposite direction.
+- Switching the connection method while connecting.
+- A long shell command could release the EVIOCGRAB grab.
+- TalkBack can use the on-screen controls.
 - The OK key no longer activates the focused item while the mouse is on.
 - A new release could stay unnoticed for hours, even after restarting the app.
 - EVIOCGRAB mode: stuck or lost keys when grabbing, unplugging a remote or dropping events.

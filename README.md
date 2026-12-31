@@ -13,6 +13,7 @@ Turns the D-pad of a TV remote or controller into a mouse on Android TV and Andr
 - Adaptive layout for TV, boxes, tablets and phones.
 - Smooth cursor with eased acceleration, diagonal movement, and adjustable sensitivity, acceleration and scroll speed.
 - Left, right and middle click; hold a click key to drag.
+- Slow cursor key for small targets and optional hold-to-toggle.
 - Vertical and horizontal scroll that speeds up while the key is held.
 - Every key is remappable, including the mouse on/off key. Keys are learned from the remote you press.
 - Two operating modes, switchable any time:
