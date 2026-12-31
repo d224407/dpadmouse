@@ -159,6 +159,8 @@ object Strings {
     val testClickRowDesc get() = s(R.string.test_click_row_desc)
     val diagnoseRowName get() = s(R.string.diagnose_row_name)
     val diagnoseRowDesc get() = s(R.string.diagnose_row_desc)
+    val diagnosticsSaved get() = s(R.string.diagnostics_saved)
+    val diagnosticsFailed get() = s(R.string.diagnostics_failed)
     val openLogRowName get() = s(R.string.open_log_row_name)
     val openLogRowDesc get() = s(R.string.open_log_row_desc)
 

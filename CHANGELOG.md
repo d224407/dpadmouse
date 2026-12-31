@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Diagnostics report in Settings, in release builds too.
 - "Device language" option, now the default when no language was picked.
 - Home, Keys and Settings tabs (navigation rail on TV and tablets, bar on phones).
 - Slow cursor key.

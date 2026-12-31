@@ -218,7 +218,6 @@ fun MainScreen(
                     { c -> SettingRow(Strings.nudgeRightRowName, c, desc = Strings.nudgeRightRowDesc, onClick = act.onNudgeRight) },
                     { c -> SettingRow(Strings.nudgeDownRowName, c, desc = Strings.nudgeDownRowDesc, onClick = act.onNudgeDown) },
                     { c -> SettingRow(Strings.testClickRowName, c, desc = Strings.testClickRowDesc, onClick = act.onTestClick) },
-                    { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) },
                     { c -> SettingRow(Strings.storageRowName(DebugTools.DIR), c, desc = st.storageDesc, onClick = act.onStorage) }
                 )
             }
@@ -251,7 +250,8 @@ fun SettingsScreen(st: MainState, act: MainActions, scroll: ScrollState, firstFo
                 { c ->
                     SettingRow(Strings.autoUpdateRowName, c, desc = Strings.autoUpdateRowDesc, onClick = act.onAutoUpdate,
                         trailing = { SwitchTrailing(st.autoUpdate) })
-                }
+                },
+                { c -> SettingRow(Strings.diagnoseRowName, c, desc = Strings.diagnoseRowDesc, onClick = act.onDiagnose) }
             )
             Spacer(Modifier.height(32.dp))
         }

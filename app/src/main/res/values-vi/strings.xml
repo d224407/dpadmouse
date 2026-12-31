@@ -82,8 +82,8 @@
     <string name="nudge_down_row_desc">"Thử trục dọc"</string>
     <string name="test_click_row_name">"Click thử"</string>
     <string name="test_click_row_desc">"Nút trái nhấn rồi nhả"</string>
-    <string name="diagnose_row_name">"Chẩn đoán môi trường"</string>
-    <string name="diagnose_row_desc">"uid, phiên bản Android, lệnh hid"</string>
+    <string name="diagnose_row_name">"Chẩn đoán"</string>
+    <string name="diagnose_row_desc">"Lưu báo cáo vào Download để gửi khi báo lỗi"</string>
     <string name="open_log_row_name">"Mở log"</string>
     <string name="open_log_row_desc">"Xem, sao chép hoặc lưu log gỡ lỗi"</string>
     <string name="connecting_toast">"Đang kết nối shell…"</string>
@@ -180,4 +180,6 @@
     <string name="log_copied_toast">"Đã sao chép log"</string>
     <string name="language_prefix">"Ngôn ngữ: "</string>
     <string name="language_system">"Ngôn ngữ thiết bị"</string>
+    <string name="diagnostics_saved">"Đã lưu vào Download/dpadmouse-diagnostics.txt"</string>
+    <string name="diagnostics_failed">"Chưa tạo được báo cáo: hãy kết nối shell trước"</string>
 </resources>

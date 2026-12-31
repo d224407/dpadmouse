@@ -221,7 +221,9 @@ class MainViewModel(
         if (!mouse.testClick()) show(Strings.notConnectedToast)
     }
 
-    fun diagnose() = mouse.diagnose()
+    fun diagnose() = mouse.diagnose { ok ->
+        show(if (ok) Strings.diagnosticsSaved else Strings.diagnosticsFailed)
+    }
 
     // ------------------------------------------------------------------ setup
 

@@ -82,8 +82,8 @@
     <string name="nudge_down_row_desc">"Test the vertical axis"</string>
     <string name="test_click_row_name">"Test click"</string>
     <string name="test_click_row_desc">"Left button press and release"</string>
-    <string name="diagnose_row_name">"Diagnose environment"</string>
-    <string name="diagnose_row_desc">"uid, Android version, hid command"</string>
+    <string name="diagnose_row_name">"Diagnostics"</string>
+    <string name="diagnose_row_desc">"Saves a report to Download for bug reports"</string>
     <string name="open_log_row_name">"Open log"</string>
     <string name="open_log_row_desc">"View, copy or save the debug log"</string>
     <string name="connecting_toast">"Connecting to shell…"</string>
@@ -180,4 +180,6 @@
     <string name="log_copied_toast">"Log copied"</string>
     <string name="language_prefix">"Language: "</string>
     <string name="language_system">"Device language"</string>
+    <string name="diagnostics_saved">"Saved to Download/dpadmouse-diagnostics.txt"</string>
+    <string name="diagnostics_failed">"No report: connect the shell first"</string>
 </resources>

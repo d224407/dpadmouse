@@ -28,6 +28,15 @@ Turns the D-pad of a TV remote or controller into a mouse on Android TV and Andr
 
 Android 8.0 (API 26) or later. Pairing with a wireless-debugging code needs Android 11 or later.
 
+| Needed for | The device must |
+|---|---|
+| Everything | offer ADB or Shizuku |
+| The virtual mouse | let the shell open `/dev/uhid` |
+| Accessibility mode | deliver remote keys to accessibility services |
+| EVIOCGRAB mode | expose the remote in `/dev/input` (not a virtual device) and let the shell open `/dev/uinput` |
+
+Phone remote apps and HDMI-CEC keys usually work only in accessibility mode. **Settings > Diagnostics** saves a report to attach to bug reports.
+
 ## License
 
 [GNU General Public License v3.0](LICENSE)

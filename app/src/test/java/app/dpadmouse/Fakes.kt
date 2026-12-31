@@ -80,7 +80,7 @@ class FakeMouseRepository : MouseRepository {
     override fun enableAccessibility(onError: (String) -> Unit) = Unit
     override fun nudge(dx: Int, dy: Int) = false
     override fun testClick() = false
-    override fun diagnose() = Unit
+    override fun diagnose(onDone: (Boolean) -> Unit) = onDone(true)
     override fun hasStorageAccess(): Boolean? = null
 }
 
