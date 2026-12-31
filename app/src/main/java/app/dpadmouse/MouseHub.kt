@@ -174,7 +174,7 @@ object MouseHub {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
         prefs = Prefs(appContext)
-        Strings.lang = prefs.language // toasts and the notification can appear before any Activity runs
+        Strings.init(appContext, prefs.language) // toasts and the notification can appear before any Activity runs
         // If mouse mode was on the last time the app ran, connect and turn it back
         // on automatically instead of waiting for the user to tap it again.
         ShizukuLink.init { onShizukuChanged() }

@@ -72,9 +72,9 @@ class Prefs(context: Context) {
             sp.edit().putInt("sensitivity", n).apply()
         }
 
-    /** UI language: "en" or "vi". */
+    /** UI language: "system", "en" or "vi". */
     var language: String
-        get() = sp.getString("language", "en") ?: "en"
+        get() = sp.getString("language", Strings.SYSTEM) ?: Strings.SYSTEM
         set(v) = sp.edit().putString("language", v).apply()
 
     /** Whether mouse mode was on the last time the app ran; used to resume it automatically on launch. */
