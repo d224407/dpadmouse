@@ -1,7 +1,9 @@
-# Key and cursor path: the profile generator cannot reach it.
+# Key, cursor and shell paths: the profile generator has no shell session to reach them.
 HPLapp/dpadmouse/service/**->**(**)**
 Lapp/dpadmouse/service/**;
 HPLapp/dpadmouse/hid/**->**(**)**
 Lapp/dpadmouse/hid/**;
 HPLapp/dpadmouse/MouseHub**->**(**)**
 Lapp/dpadmouse/MouseHub**;
+HPLapp/dpadmouse/shell/**->**(**)**
+Lapp/dpadmouse/shell/**;
