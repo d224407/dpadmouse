@@ -10,7 +10,7 @@ They talk to the app through stdin and stdout, one command or reply per line.
 
 ## Build and install
 
-`tools/build-native.sh` builds both for every ABI into `app/src/main/assets/` (set `ANDROID_NDK_HOME`).
+`tools/build_native.py` builds both for every ABI into `app/src/main/assets/` (set `ANDROID_NDK_HOME`).
 The app copies the matching binary to `/data/local/tmp/dpadmouse-<name>-<hash>`, so a changed
 binary replaces the old one on the next connect.
 

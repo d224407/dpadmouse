@@ -12,3 +12,13 @@ keystore.properties
 captures/
 app/src/main/assets/evgrab/
 app/src/main/assets/uhid/
+
+__pycache__/
+.kotlin/
+.vscode/
+*.apk
+*.aab
+*.zip
+*.log
+hs_err_pid*
+apply.py

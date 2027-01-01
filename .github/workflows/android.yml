@@ -40,7 +40,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build native helpers (NDK)
-        run: sh tools/build-native.sh
+        run: python3 tools/build_native.py
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest

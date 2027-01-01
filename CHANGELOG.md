@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Baseline Profile generator module (`:baselineprofile`).
+- Baseline Profile generator module (`:baselineprofile`), run from any OS with `tools/baseline_profile.py`.
 - Debug builds: in-app EVIOCGRAB test; `tools/dpadmouse-test.sh` does the same over adb.
 - Diagnostics report in Settings, in release builds too.
 - "Device language" option, now the default when no language was picked.
@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Baseline profiles are generated from a first ADB connection and replayed input.
 - The EVIOCGRAB mode is now called "Direct capture" in the app.
 - UI text moved to string resources.
 - Home, Back and volume keys go through the virtual HID device while it is connected.

@@ -20,6 +20,8 @@ android {
     }
 
     targetProjectPath = ":app"
+    // The test APK drives the app from its own process, also when started with "am instrument".
+    experimentalProperties["android.experimental.self-instrumenting"] = true
 }
 
 baselineProfile {
