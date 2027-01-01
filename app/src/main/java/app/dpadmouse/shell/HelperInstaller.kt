@@ -5,13 +5,13 @@ import android.os.Build
 import java.io.IOException
 import java.security.MessageDigest
 
-/** Puts a native helper (assets/<name>/<abi>, built by tools/build-native.sh) on the device. */
+/** Puts a native helper (assets/<name>/<abi>, built by tools/build_native.py) on the device. */
 object HelperInstaller {
     /** Copies the helper for this device's ABI to /data/local/tmp (once per build) and returns its path. */
     fun install(context: Context, shell: ShellBackend, name: String): String {
         val have = context.assets.list(name)?.toSet().orEmpty()
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it in have }
-            ?: throw IOException("$name helper missing (run tools/build-native.sh)")
+            ?: throw IOException("$name helper missing (run tools/build_native.py)")
         val bytes = context.assets.open("$name/$abi").use { it.readBytes() }
         val hash = MessageDigest.getInstance("MD5").digest(bytes).take(4).joinToString("") { "%02x".format(it) }
         val remote = "/data/local/tmp/dpadmouse-$name-$hash"
