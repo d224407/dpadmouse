@@ -1,6 +1,6 @@
 name: Baseline profile APKs
 
-# Builds the two APKs that tools/baseline-profile.sh runs on a rooted device.
+# Builds the two APKs that tools/baseline_profile.py runs on a rooted device.
 on:
   push:
     branches:

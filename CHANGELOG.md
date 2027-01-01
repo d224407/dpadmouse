@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Baseline Profile generator module (`:baselineprofile`), also runnable on a rooted phone with `tools/baseline-profile.sh`.
+- Baseline Profile generator module (`:baselineprofile`), also runnable without Android Studio through `tools/baseline_profile.py`.
 - Debug builds: in-app EVIOCGRAB test; `tools/dpadmouse-test.sh` does the same over adb.
 - Diagnostics report in Settings, in release builds too.
 - "Device language" option, now the default when no language was picked.
