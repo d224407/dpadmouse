@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.dpadmouse.Prefs
 import app.dpadmouse.Strings
@@ -88,14 +89,14 @@ fun SetupScreen(st: SetupState, act: SetupActions, scroll: ScrollState, firstFoc
 private fun Choose(st: SetupState, act: SetupActions, firstFocus: FocusRequester) {
     SettingsGroup(
         { c ->
-            SettingRow(Strings.methodAdb, c, desc = Strings.methodAdbDesc, active = st.method == Prefs.METHOD_ADB,
+            SettingRow(Strings.methodAdb, c, Modifier.testTag("setup_adb"), desc = Strings.methodAdbDesc, active = st.method == Prefs.METHOD_ADB,
                 focusRequester = firstFocus, onClick = act.onPickAdb, trailing = { Chevron() })
         },
         { c ->
             SettingRow(Strings.methodShizuku, c, desc = Strings.methodShizukuDesc, active = st.method == Prefs.METHOD_SHIZUKU,
                 onClick = act.onPickShizuku, trailing = { Chevron() })
         },
-        { c -> SettingRow(Strings.skipBtn, c, onClick = act.onSkip) }
+        { c -> SettingRow(Strings.skipBtn, c, Modifier.testTag("setup_skip"), onClick = act.onSkip) }
     )
 }
 
@@ -103,14 +104,14 @@ private fun Choose(st: SetupState, act: SetupActions, firstFocus: FocusRequester
 private fun Mode(st: SetupState, act: SetupActions, firstFocus: FocusRequester) {
     SettingsGroup(
         { c ->
-            SettingRow(Strings.modeAccessibility, c, desc = Strings.modeAccessibilityDesc, active = !st.grabOn,
+            SettingRow(Strings.modeAccessibility, c, Modifier.testTag("setup_mode"), desc = Strings.modeAccessibilityDesc, active = !st.grabOn,
                 focusRequester = firstFocus, onClick = { act.onPickMode(false) })
         },
         { c ->
             SettingRow(Strings.modeGrab, c, desc = Strings.modeGrabDesc, active = st.grabOn,
                 onClick = { act.onPickMode(true) })
         },
-        { c -> SettingRow(Strings.skipBtn, c, onClick = act.onSkip) }
+        { c -> SettingRow(Strings.skipBtn, c, Modifier.testTag("setup_skip"), onClick = act.onSkip) }
     )
 }
 

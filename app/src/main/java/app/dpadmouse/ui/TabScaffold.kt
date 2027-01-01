@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -54,7 +55,7 @@ fun TabScaffold(
                             onClick = { onSelect(tab.page) },
                             icon = { Icon(painterResource(tab.icon), null) },
                             label = { Text(tab.label) },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.testTag("tab_${tab.page.name}").focusRing()
                         )
                     }
                 }
@@ -70,7 +71,7 @@ fun TabScaffold(
                             onClick = { onSelect(tab.page) },
                             icon = { Icon(painterResource(tab.icon), null) },
                             label = { Text(tab.label) },
-                            modifier = Modifier.focusRing()
+                            modifier = Modifier.testTag("tab_${tab.page.name}").focusRing()
                         )
                     }
                 }

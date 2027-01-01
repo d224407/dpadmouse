@@ -105,6 +105,11 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
         variant.applicationId.set("app.dpadmouse.profile")
+        // Register both inputs explicitly after the profile plugin has set up release sources.
+        // The custom directory is outside all standard source sets, including production release.
+        variant.sources.manifests.addStaticManifestFile("src/profileDriver/AndroidManifest.xml")
+        checkNotNull(variant.sources.kotlin) { "No Kotlin sources for nonMinifiedRelease" }
+            .addStaticSourceDirectory("src/profileDriver/kotlin")
         variant.manifestPlaceholders.put("appLabel", "DpadMouse (profile)")
     }
 }
@@ -136,4 +141,14 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Keep the app and its ADB stack, which ships no profile. Compose and AndroidX bring their own.
+baselineProfile {
+    filter {
+        exclude("app.dpadmouse.profileonly.**") // first match wins
+        include("app.dpadmouse.**")
+        include("io.github.rhythmcache.**")
+        include("org.bouncycastle.**")
+    }
 }
