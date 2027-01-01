@@ -101,6 +101,14 @@ android {
     }
 }
 
+// Profile generation installs next to the real app, which may be signed with a different key.
+androidComponents {
+    onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
+        variant.applicationId.set("app.dpadmouse.profile")
+        variant.manifestPlaceholders.put("appLabel", "DpadMouse (profile)")
+    }
+}
+
 dependencies {
     baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.core.ktx)
