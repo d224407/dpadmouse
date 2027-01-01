@@ -52,15 +52,16 @@ class BaselineProfileGenerator {
         try {
             device.setOrientationLeft()
             device.waitForIdle()
-            check(device.displayWidth >= device.displayHeight) { "Landscape rotation failed" }
-            collectHome()
+            collectHome(landscape = true)
         } finally {
             try { device.setOrientationNatural() } finally { device.unfreezeRotation() }
         }
     }
 
-    private fun collectHome() = rule.collect(packageName = APP, includeInStartupProfile = false, maxIterations = ITERATIONS) {
+    private fun collectHome(landscape: Boolean = false) = rule.collect(packageName = APP, includeInStartupProfile = false, maxIterations = ITERATIONS) {
         launchHome()
+        // Checked with the app in front: a portrait-only launcher keeps the screen upright.
+        check(!landscape || device.displayWidth >= device.displayHeight) { "Landscape rotation failed" }
         // No OK, Back, external screens or popup labels. Visit focus, scrolling and sliders.
         repeat(12) { device.pressDPadDown() }
         repeat(12) { device.pressDPadUp() }
